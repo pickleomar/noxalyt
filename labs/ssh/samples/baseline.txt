@@ -1,0 +1,3 @@
+2026-12-04T17:02:49.410874890Z Accepted password for reg-user from 172.23.0.3 port 58790 ssh2
+2026-12-04T17:02:49.465485370Z Received disconnect from 172.23.0.3 port 58790:11: disconnected by user
+2026-12-04T17:02:49.465855096Z Disconnected from user reg-user 172.23.0.3 port 58790
