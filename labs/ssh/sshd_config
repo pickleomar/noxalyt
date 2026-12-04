@@ -1,0 +1,7 @@
+PidFile /run/sshd/sshd.pid
+PermitRootLogin no
+AllowUsers reg-user
+PasswordAuthentication yes
+AuthenticationMethods password
+UsePAM no
+LogLevel INFO

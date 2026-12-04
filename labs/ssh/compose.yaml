@@ -1,0 +1,31 @@
+name: noxalyt-ssh-lab
+
+services:
+  ssh-server:
+    build:
+      context: .
+      target: server
+    networks:
+      - lab
+    logging:
+      driver: local
+    healthcheck:
+      # Check readiness without opening an SSH connection that would add log noise.
+      test: ["CMD", "test", "-s", "/run/sshd/sshd.pid"]
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  ssh-client:
+    build:
+      context: .
+      target: client
+    depends_on:
+      ssh-server:
+        condition: service_healthy
+    networks:
+      - lab
+
+networks:
+  lab:
+    internal: true

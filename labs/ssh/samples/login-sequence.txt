@@ -1,0 +1,13 @@
+2026-12-04T17:02:49.852317508Z Failed password for reg-user from 172.23.0.3 port 58792 ssh2
+2026-12-04T17:02:49.860499449Z Connection closed by authenticating user reg-user 172.23.0.3 port 58792 [preauth]
+2026-12-04T17:02:50.149966742Z Failed password for reg-user from 172.23.0.3 port 58804 ssh2
+2026-12-04T17:02:50.173061782Z Connection closed by authenticating user reg-user 172.23.0.3 port 58804 [preauth]
+2026-12-04T17:02:50.493467504Z Failed password for reg-user from 172.23.0.3 port 58810 ssh2
+2026-12-04T17:02:50.512864033Z Connection closed by authenticating user reg-user 172.23.0.3 port 58810 [preauth]
+2026-12-04T17:02:50.814929810Z Failed password for reg-user from 172.23.0.3 port 58820 ssh2
+2026-12-04T17:02:50.823614813Z Connection closed by authenticating user reg-user 172.23.0.3 port 58820 [preauth]
+2026-12-04T17:02:51.117194199Z Failed password for reg-user from 172.23.0.3 port 58828 ssh2
+2026-12-04T17:02:51.124271979Z Connection closed by authenticating user reg-user 172.23.0.3 port 58828 [preauth]
+2026-12-04T17:02:51.438521742Z Accepted password for reg-user from 172.23.0.3 port 58830 ssh2
+2026-12-04T17:02:51.450927608Z Received disconnect from 172.23.0.3 port 58830:11: disconnected by user
+2026-12-04T17:02:51.451045567Z Disconnected from user reg-user 172.23.0.3 port 58830
