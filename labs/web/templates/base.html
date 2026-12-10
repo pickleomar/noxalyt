@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Noxalyt tournament</title>
+<style>body{font:18px system-ui;max-width:760px;margin:3rem auto;padding:1rem;background:#111827;color:#eee}a{color:#8ed8ff}input,textarea,button{display:block;margin:.7rem 0;padding:.6rem}nav{display:flex;gap:1rem}label{display:block}table{width:100%;text-align:left}</style>
+<nav><a href="/">Challenge</a><a href="/hint">Hint</a><a href="/scoreboard">Scoreboard</a></nav>
+{% if g.user %}<p>{{ g.user.username }} · {{ g.user.role }}</p><form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>Sign out</button></form>{% endif %}
+{% block content %}{% endblock %}</html>
