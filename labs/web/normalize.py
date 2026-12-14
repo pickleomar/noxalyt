@@ -14,7 +14,7 @@ def normalize(paths):
             for number, line in enumerate(capture, 1):
                 raw = json.loads(line)
                 yield {**raw, 'timestamp': datetime.fromisoformat(raw['timestamp']).astimezone(timezone.utc).isoformat().replace('+00:00', 'Z'),
-                       'host': raw['service'], 'username': raw.get('actor'),
+                       'host': raw['service'], 'username': raw.get('username') or raw.get('actor'),
                        'event_id': f'{relative}#L{number}', 'raw_ref': {'path': relative, 'line': number}}
 
 

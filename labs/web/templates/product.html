@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% block title %}{{ product.name }} · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><div class="eyebrow muted small">Product #{{ product.id }}</div><h1>{{ product.name }}</h1></div>
+  <a class="button" href="{{ url_for('store') }}">Back to store</a>
+</div>
+<div class="card" style="max-width:760px">
+  <p>{{ product.description }}</p>
+  <div class="row" style="margin-top:22px">
+    <span class="badge ok">in stock</span>
+    <span class="badge">${{ '%.2f'|format(product.price_cents / 100) }}</span>
+  </div>
+</div>
+
+<div class="section-head" style="margin-top:34px">
+  <div><h2>Reviews</h2><p class="muted">Field notes from other buyers.</p></div>
+  <form method="post" action="{{ url_for('report_product') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="product_id" value="{{ product.id }}">
+    <button class="ghost" type="submit">Report to admin bot</button>
+  </form>
+</div>
+<div class="stack">
+  {% for review in reviews %}
+  <article class="card">
+    <div class="row">
+      <span class="badge">{{ review.author }}</span>
+      <span class="muted small">{{ review.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+    </div>
+    <div style="margin-top:12px">{{ review.body|safe }}</div>
+  </article>
+  {% else %}
+  <div class="empty">No reviews yet.</div>
+  {% endfor %}
+</div>
+
+<div class="card" style="max-width:760px;margin-top:18px">
+  <h3>Leave a review</h3>
+  <form method="post" action="{{ url_for('submit_review', product_id=product.id) }}" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="body" rows="3" maxlength="2000" placeholder="How did this tool perform?" required></textarea>
+    <button type="submit">Post review</button>
+  </form>
+</div>
+{% endblock %}

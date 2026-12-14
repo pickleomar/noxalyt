@@ -1,1 +1,13 @@
-{% extends 'base.html' %}{% block content %}<h1>Submission: {{ outcome }}</h1><a href="/scoreboard">View scores</a>{% endblock %}
+{% extends 'base.html' %}{% block title %}Result · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="card form-card" style="text-align:center">
+  <div class="eyebrow muted small">Submission</div>
+  <h1>{{ outcome }}</h1>
+  {% if message %}<p class="muted">{{ message }}</p>{% endif %}
+  {% if points and points > 0 %}<div class="badge ok" style="font-size:16px">{{ points }} points</div>{% endif %}
+  <div class="row" style="justify-content:center;margin-top:22px">
+    <a class="button" href="{{ url_for('challenges') }}">Challenge board</a>
+    <a class="button ghost" href="{{ url_for('store') }}">Store</a>
+  </div>
+</div>
+{% endblock %}

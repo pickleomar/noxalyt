@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: tournament
       POSTGRES_PASSWORD: disposable-db-only
     volumes:
-      - web-data:/var/lib/postgresql/data
+      - web-data-v2:/var/lib/postgresql/data
     networks: [lab]
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U tournament']
@@ -18,11 +18,12 @@ services:
     environment:
       DATABASE_URL: postgresql://tournament:disposable-db-only@web-db/tournament
       EVIDENCE_FILE: /evidence/application.jsonl
+      PYTHONUNBUFFERED: '1'
     volumes:
       - ${WEB_RUN_DIR:?Use labs/web/start.sh}:/evidence
     networks: [lab]
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login')"]
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 2s
       retries: 30
     depends_on:
@@ -39,6 +40,6 @@ services:
       web-app:
         condition: service_healthy
 volumes:
-  web-data:
+  web-data-v2:
 networks:
   web-entry:

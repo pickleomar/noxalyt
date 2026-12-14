@@ -1,4 +1,4 @@
-# Monitored tournament lab
+# Noxalyt Market web lab
 
 From the repository root (Docker + Compose v2 required):
 
@@ -6,99 +6,131 @@ From the repository root (Docker + Compose v2 required):
 sh labs/web/start.sh
 ```
 
-Open <http://127.0.0.1:8080>. This starts SSH and web together, creates a unique
-`labs/web/runs/<UTC>-<random>/` capture directory, and preserves PostgreSQL's named
-volume. Startup seeds only a fresh database. Existing SSH containers are reused.
-The original `./labs/ssh/collect.sh` command and samples are unchanged; that command
-still overwrites its SSH samples as documented in the SSH README.
+Open <http://127.0.0.1:8080>. Startup creates a unique
+`labs/web/runs/<UTC>-<random>/` capture directory and preserves PostgreSQL's
+named `web-data-v2` volume. Existing runs and SSH containers are reused.
 
-Nginx joins the internal `lab` network as `web-nginx` and a separate entry network
-for its loopback port. The existing SSH client can reach `http://web-nginx/`.
-Flask/Gunicorn and PostgreSQL have no published ports. These are disposable local
-HTTP accounts, not production credentials:
+Nginx joins the internal `lab` network as `web-nginx` and a separate entry
+network for its loopback port. Flask/Gunicorn and PostgreSQL have no published
+ports.
+
+## Accounts
 
 | Username | Password | Role |
 |---|---|---|
-| team-a | team-a-lab-only | Team A |
-| team-b | team-b-lab-only | Team B |
-| author | author-lab-only | Hint author |
-| organizer | organizer-lab-only | Organizer |
+| team-a | team-a-lab-only | team |
+| team-b | team-b-lab-only | team |
+| support | support-lab-only | support |
+| helpdesk | helpdesk-lab-only | support |
+| admin | admin-lab-only | admin |
 
-## Exercise
+## Challenges
 
-1. Sign in as `team-a`, open **Hint**. Expect HTTP 200 and a locked page with no
-   hint text anywhere in the body. The puzzle is independently solvable: shift
-   `OPYBMZU` backward one letter to obtain `NOXALYT`; submit `flag{NOXALYT}`.
-2. A team POST to `/hint/publish` with its valid form CSRF token returns 403.
-   The automated check below covers this and verifies the hint stays locked.
-3. Sign in as `organizer` in another browser profile and click **Publish hint
-   now**. Repeating this preserves the original publisher and time.
-4. Return to Team A's hint page: HTTP 200 now includes the hint. Submit a wrong
-   flag, then the correct flag twice. The scoreboard shows 100 points total.
-   A database primary key prevents concurrent duplicate awards.
-5. For scheduled release, use a fresh database (reset below), sign in as `author`,
-   enter a hint and a future UTC timestamp such as `2026-12-11T12:00:00+00:00`.
-   Check before/after that time. The event says `scheduled`, not `organizer`.
-   Released hints cannot be edited; publishing an already released hint is a no-op.
+| Slug | Category | Finding | Where the flag is |
+|---|---|---|---|
+| `time-blind` | Injection | Time-based blind SQL injection in catalogue search | `secrets.catalog_flag` |
+| `idor-receipt` | Broken Access Control | Missing order ownership check | Team B order `1002` delivery note |
+| `jwt-confusion` | Cryptographic Failures | RS256 token accepted as HS256 using the public PEM | `/api/admin/flag` |
+| `session-fixation` | Authentication | `?sid=` accepted and session is not rotated on login | `/support/notes` |
+| `reset-token` | Authentication | Reset token derived from username + UTC date | `/support/reset-notes` |
+| `ssrf-internal` | SSRF | Server fetches arbitrary URLs | `/internal/flag` |
+| `path-traversal` | Broken Access Control | File viewer joins unnormalized path | `../flag.txt` |
+| `csrf-grant` | CSRF | Admin grant action is a GET without a token | `/admin/grant?team=team-a` |
+| `stored-xss` | Cross-Site Scripting | Product reviews render raw HTML; admin bot can read the admin-only flag | `/xss/admin-flag` via the admin bot |
 
-Run automated real HTTP checks on a **fresh** lab:
+## Verify the vulnerabilities exist
+
+`verify.py` only checks that each vulnerability is reachable and behaves as
+intended. It does not chain them.
 
 ```sh
 python3 labs/web/verify.py
-export WEB_RUN_DIR="$(cat labs/web/.last-run)"
-docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml restart web-app
-# Wait a few seconds for the app to become ready.
-python3 labs/web/verify.py --restart
 ```
 
-`python3 labs/web/verify.py --scheduled` tests a three-second schedule on a fresh
-database instead of the early-publication flow. `WEB_BASE` can select an isolated
-test instance. Tests mutate lab state and intentionally require a fresh exercise.
+The script prints JSON with one check per vulnerability plus a health check and
+exits non-zero if any check fails. It mutates lab state; the helpdesk password is
+restored after the reset check, and the stored-XSS check leaves a harmless
+review.
+
+## Orchestrate an attack chain
+
+`orchestrate-atac.py` runs selected vulnerabilities in canonical chain order,
+shares sessions and artifacts where useful, submits recovered flags, and prints
+a JSON report.
+
+```sh
+python3 labs/web/orchestrate-atac.py --all
+python3 labs/web/orchestrate-atac.py auth idor time jwt
+python3 labs/web/orchestrate-atac.py --vulns ssrf,traversal,csrf
+python3 labs/web/orchestrate-atac.py --all --report /tmp/attack-report.json
+```
+
+Accepted names and aliases:
+
+- `auth` / `session` / `session-fixation`
+- `idor` / `object` / `receipt`
+- `time` / `sqli` / `blind`
+- `jwt` / `confusion`
+- `reset` / `password-reset` / `reset-token`
+- `ssrf`
+- `traversal` / `path-traversal`
+- `csrf`
+- `xss` / `stored` / `stored-xss`
+
+The chain uses the support note from `auth` as the order ID for `idor`, and
+reuses one authenticated `team-a` browser for search, IDOR, SSRF, traversal and
+the stored review. The JWT stage uses `/api/config` and `/api/public-key` to
+forge an HS256 admin token. The reset stage restores the helpdesk password when
+possible. The XSS stage leaves a script review, reports the product, and polls
+for the admin bot's leak. The admin bot runs Chromium through Playwright inside
+the `web-app` image.
 
 ## Evidence
 
-Raw Nginx and application JSONL records are appended automatically during browser
-use; no collector process is needed. Each startup creates a new run directory;
-application restarts append to the current run. Captures are gitignored, retained
-on the host, and must be copied with normalized output when sharing evidence.
-Logs omit request bodies, URLs/query strings, cookies, passwords, flags and hint
-text. Nginx replaces client request IDs and returns `X-Request-ID` even on errors.
-Hint events record the actor, IDs, release decision, body inclusion and status.
-Publication events identify the organizer and UTC time; the same original record
-is also stored transactionally in PostgreSQL's `publications` table. File logs
-are lab evidence, not tamper-proof storage or transactional database exports.
+Raw Nginx and application JSONL records are appended automatically during
+browser use; no collector process is needed. The event envelope is unchanged:
+
+- Nginx: `timestamp`, `request_id`, `source_ip`, `method`, `status`, `bytes`,
+  `service`
+- Application: `timestamp`, `request_id`, `service`, `event_type`, `actor`
+  plus event-specific fields
+
+Application event types include `session_created`, `session_adopted`,
+`session_user_agent_changed`, `login_success`, `login_failure`, `search`,
+`object_access`, `jwt_accepted`, `jwt_rejected`, `password_reset_requested`,
+`password_reset_used`, `fetch_request`, `file_access`, `csrf_grant`,
+`review_submitted`, `xss_report`, `xss_leak`, `support_access`, `admin_access`,
+`permission_denied`, and `flag_submission`.
+
+Logs omit request bodies, passwords, flags, raw tokens, cookies, raw SQL and
+query values. Nginx replaces client request IDs and returns `X-Request-ID`
+even on errors.
 
 ```sh
 run="$(cat labs/web/.last-run)"
 python3 labs/web/normalize.py "$run/nginx.jsonl" "$run/application.jsonl" -o "$run/events.jsonl"
-# Paste the browser response's X-Request-ID:
 request_id='4a8de2f0466fa2b92e46ab116b787aba'
 rg "$request_id" labs/web/runs --glob '*.jsonl'
-# Resolve any normalized raw_ref (path + physical line), or equivalent event_id:
+```
+
+Resolve a normalized `raw_ref`:
+
+```sh
 event_id='labs/web/runs/20261210T020134Z-es1r4j/application.jsonl#L1'
 raw_path=${event_id%#L*}
 raw_line=${event_id##*#L}
 sed -n "${raw_line}p" "$raw_path"
 ```
 
-Nginx and Flask have different `event_id` values for the same `request_id`.
-Nginx records actual response status/size; Flask records the rendering decision.
-For publication history:
+## Reset the lab database
 
-```sh
-docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml exec web-db \
-  psql -U tournament -c 'SELECT p.*,u.username FROM publications p JOIN users u ON u.id=p.actor_id'
-```
-
-## Lab-only reset
-
-This deletes **web scores, accounts and release history**. It preserves raw capture
-directories and the SSH samples. Export the current run first as above.
+This deletes web scores, accounts, sessions and reset history. It preserves
+capture directories and SSH samples.
 
 ```sh
 export WEB_RUN_DIR="$(cat labs/web/.last-run)"
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml stop web-nginx web-app web-db
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml rm -f web-nginx web-app web-db
-docker volume rm noxalyt-ssh-lab_web-data
+docker volume rm noxalyt-ssh-lab_web-data-v2
 sh labs/web/start.sh
 ```

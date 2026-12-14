@@ -1,1 +1,21 @@
-{% extends 'base.html' %}{% block content %}<h1>Scoreboard</h1><table><tr><th>Team</th><th>Points</th></tr>{% for team in teams %}<tr><td>{{ team.username }}</td><td>{{ team.points }}</td></tr>{% endfor %}</table>{% endblock %}
+{% extends 'base.html' %}{% block title %}Scoreboard · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><h1>Scoreboard</h1><p class="muted">Points from solved challenges.</p></div>
+  <a class="badge" href="{{ url_for('challenges') }}">Challenge board</a>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Team</th><th>Solved</th><th>Points</th></tr></thead>
+    <tbody>
+      {% for team in teams %}
+      <tr>
+        <td>{{ team.username }}</td>
+        <td class="muted">{{ team.solved }}</td>
+        <td><strong>{{ team.points }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
