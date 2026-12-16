@@ -3,12 +3,21 @@
 From the repository root (Docker + Compose v2 required):
 
 ```sh
-sh labs/web/start.sh
+sh labs/start.sh
 ```
+
+With no argument, the script starts both SSH and web services. Use
+`sh labs/start.sh web` to start only web, or `sh labs/start.sh ssh` to start
+only SSH. You can also explicitly select both with `sh labs/start.sh both`.
 
 Open <http://127.0.0.1:8080>. Startup creates a unique
 `labs/web/runs/<UTC>-<random>/` capture directory and preserves PostgreSQL's
 named `web-data-v2` volume. Existing runs and SSH containers are reused.
+
+The shared Compose project is `noxalyt-lab`, so web containers are named
+`noxalyt-lab-web-app-1`, `noxalyt-lab-web-nginx-1`, and
+`noxalyt-lab-web-db-1`. The database volume is
+`noxalyt-lab_web-data-v2`.
 
 Nginx joins the internal `lab` network as `web-nginx` and a separate entry
 network for its loopback port. Flask/Gunicorn and PostgreSQL have no published
@@ -131,6 +140,6 @@ capture directories and SSH samples.
 export WEB_RUN_DIR="$(cat labs/web/.last-run)"
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml stop web-nginx web-app web-db
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml rm -f web-nginx web-app web-db
-docker volume rm noxalyt-ssh-lab_web-data-v2
-sh labs/web/start.sh
+docker volume rm noxalyt-lab_web-data-v2
+sh labs/start.sh
 ```
