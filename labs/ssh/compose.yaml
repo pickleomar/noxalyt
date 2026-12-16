@@ -1,4 +1,4 @@
-name: noxalyt-ssh-lab
+name: noxalyt-lab
 
 services:
   ssh-server:

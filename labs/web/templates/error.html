@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block title %}{{ code }} · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="card form-card" style="text-align:center">
+  <div class="eyebrow muted small">Request failed</div>
+  <h1>{{ code }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="button" href="{{ url_for('store') if current_user else url_for('login') }}">Go back</a>
+</div>
+{% endblock %}

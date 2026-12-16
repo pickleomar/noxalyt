@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}Order #{{ order.id }} · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><div class="eyebrow muted small">Receipt</div><h1>Order #{{ order.id }}</h1></div>
+  <a class="button" href="{{ url_for('orders') }}">Back to orders</a>
+</div>
+<div class="receipt">
+  <div class="row">
+    <span class="badge ok">{{ order.status }}</span>
+    <span class="badge">owner id {{ order.user_id }}</span>
+    <span class="badge">{{ order.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+  </div>
+  <p class="muted" style="margin-top:18px">Delivery note</p>
+  <div class="note mono">{{ order.delivery_note }}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+# Paths resolve relative to the first Compose file, labs/ssh/compose.yaml.
+services:
+  web-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tournament
+      POSTGRES_USER: tournament
+      POSTGRES_PASSWORD: disposable-db-only
+    volumes:
+      - web-data-v2:/var/lib/postgresql/data
+    networks: [lab]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U tournament']
+      interval: 2s
+      retries: 30
+  web-app:
+    build: ../web
+    environment:
+      DATABASE_URL: postgresql://tournament:disposable-db-only@web-db/tournament
+      EVIDENCE_FILE: /evidence/application.jsonl
+      PYTHONUNBUFFERED: '1'
+    volumes:
+      - ${WEB_RUN_DIR:?Use labs/start.sh}:/evidence
+    networks: [lab]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      web-db:
+        condition: service_healthy
+  web-nginx:
+    image: nginx:1.28-alpine
+    ports: ['127.0.0.1:${WEB_PORT:-8080}:80']
+    volumes:
+      - ../web/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${WEB_RUN_DIR:?Use labs/start.sh}:/evidence
+    networks: [lab, web-entry]
+    depends_on:
+      web-app:
+        condition: service_healthy
+volumes:
+  web-data-v2:
+networks:
+  web-entry:

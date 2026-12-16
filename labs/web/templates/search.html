@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block title %}Search · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><h1>Search</h1><p class="muted">Results for <code>{{ query }}</code></p></div>
+  <a class="button" href="{{ url_for('store') }}">Back to store</a>
+</div>
+<form class="searchbar" method="get" action="{{ url_for('search') }}">
+  <input name="q" value="{{ query }}" placeholder="Search the catalogue…" aria-label="Search">
+  <button type="submit">Search</button>
+</form>
+{% if products %}
+<div class="grid" style="margin-top:22px">
+  {% for product in products %}
+  <article class="card product-card">
+    <div class="row"><span class="badge">#{{ product.id }}</span><span class="badge ok">match</span></div>
+    <h3><a href="{{ url_for('product', product_id=product.id) }}">{{ product.name }}</a></h3>
+    <p>{{ product.description }}</p>
+    <div class="price">${{ '%.2f'|format(product.price_cents / 100) }}</div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty" style="margin-top:22px">No products matched that search.</div>
+{% endif %}
+{% endblock %}

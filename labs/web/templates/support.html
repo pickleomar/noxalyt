@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block title %}Support · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><div class="eyebrow muted small">Support console</div><h1>{{ 'Vault notes' if section == 'notes' else 'Reset desk' }}</h1></div>
+  <span class="badge warn">support only</span>
+</div>
+<div class="card" style="max-width:760px">
+  {% if section == 'notes' %}
+  <p class="muted">Internal handoff note for the support queue.</p>
+  <p>Vault order: <code>{{ order_id }}</code></p>
+  <p>Session flag: <code>{{ flag }}</code></p>
+  {% else %}
+  <p class="muted">Reset desk note. Keep this out of customer-facing replies.</p>
+  <p>Reset flag: <code>{{ flag }}</code></p>
+  {% endif %}
+</div>
+{% endblock %}

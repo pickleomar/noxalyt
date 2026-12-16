@@ -1,0 +1,32 @@
+{% extends 'base.html' %}{% block title %}Admin · Noxalyt Market{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div><div class="eyebrow muted small">Operations</div><h1>Admin</h1></div>
+  <span class="badge danger">admin only</span>
+</div>
+<div class="stat-grid">
+  <div class="stat"><div class="value">{{ stats.users }}</div><div class="label">users</div></div>
+  <div class="stat"><div class="value">{{ stats.orders }}</div><div class="label">orders</div></div>
+  <div class="stat"><div class="value">{{ stats.solves }}</div><div class="label">solves</div></div>
+</div>
+<div class="grid">
+  <div class="card">
+    <h3>Grant console</h3>
+    <p class="muted">Issue a tournament grant to a team. This action is a GET request and does not require a form token.</p>
+    <div class="stack">
+      <a class="button" href="{{ url_for('admin_grant', team='team-a') }}">Grant team-a</a>
+      <a class="button" href="{{ url_for('admin_grant', team='team-b') }}">Grant team-b</a>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Admin API</h3>
+    <p class="muted">Machine access is available at <code>/api/admin/flag</code> with an admin bearer token.</p>
+    <p class="small muted">Public key: <code>/api/public-key</code> · config: <code>/api/config</code></p>
+  </div>
+  <div class="card">
+    <h3>Review queue</h3>
+    <p class="muted">Reviews are rendered for moderation exactly as submitted. The admin-only XSS flag is at <code>/xss/admin-flag</code>.</p>
+    <a class="button" href="{{ url_for('product', product_id=1) }}">Open product #1 reviews</a>
+  </div>
+</div>
+{% endblock %}
