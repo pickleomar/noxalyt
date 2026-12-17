@@ -157,6 +157,20 @@ timestamps for correlating the two streams.
 
 See the [four-phase web investigation plan](../../docs/web-investigation-plan.md).
 
+## Detect patterns in a normalized run
+
+```sh
+python3 pipeline.py detect-web --run RUN_ID
+```
+
+The command writes `web-alerts.jsonl`, `web-alerts.csv`, and
+`web-detection-report.json` to the run's `detection/` directory. It reads
+only normalized telemetry and the evidence index. The CSV includes the
+observation, evidence IDs, raw locations, rule settings and limitations.
+For a normalized fixture outside the run layout, use `--input-dir` and
+`--output-dir`. See the [detection baseline](../../docs/web-investigation-plan.md#detection-baseline)
+for the rule and its interpretation.
+
 ## Reset the lab database
 
 This deletes web scores, accounts, sessions and reset history. It preserves

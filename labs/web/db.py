@@ -12,17 +12,30 @@ from psycopg.rows import dict_row
 from werkzeug.security import generate_password_hash
 
 SCHEMA_VERSION = 2
+FLAG_VERSION = "neutral-2026-12-17"
+
+# Internal map: challenge slug -> secret that holds its flag.
+FLAG_SECRETS = {
+    "time-blind": "catalog_flag",
+    "jwt-confusion": "admin_flag",
+    "session-fixation": "support_flag",
+    "reset-token": "reset_flag",
+    "ssrf-internal": "ssrf_flag",
+    "path-traversal": "traversal_flag",
+    "csrf-grant": "csrf_flag",
+    "stored-xss": "xss_flag",
+}
 
 FLAGS = {
-    "time": "flag{T1M3_BL1ND}",
-    "idor": "flag{0BJ3CT_1D0R}",
-    "jwt": "flag{C0NFUS10N}",
-    "session": "flag{S3SS10N_F1X}",
-    "reset": "flag{R3S3T_T0K3N}",
-    "ssrf": "flag{SSRF_1NTR4}",
-    "traversal": "flag{P4TH_TR4V3RS4L}",
-    "csrf": "flag{CSRF_4DM1N}",
-    "xss": "flag{XSS_4DM1N}",
+    "time": "flag{7f4c1a9e2b6d8c03}",
+    "idor": "flag{2a8e6c4f9d1b7e50}",
+    "jwt": "flag{9c3f7a1e5b8d2f64}",
+    "session": "flag{4e8b2d6f1a9c3e75}",
+    "reset": "flag{6d1f9a4c7e2b8f53}",
+    "ssrf": "flag{1b7e3c9a5d2f8e46}",
+    "traversal": "flag{8f2a6c1e4b9d7a30}",
+    "csrf": "flag{5c9e1b7f3a6d2c84}",
+    "xss": "flag{3a6d9f2c8e1b4f57}",
 }
 
 ACCOUNTS = [
@@ -45,83 +58,82 @@ PRODUCTS = [
 CHALLENGES = [
     (
         "time-blind",
-        "Time-blind",
-        "Injection",
-        "The catalog search talks directly to PostgreSQL. Make it wait, then extract the hidden catalog flag.",
-        "A conditional pg_sleep() is enough. The search parameter is interpolated into the SQL string.",
+        "Contract 01",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         150,
         FLAGS["time"],
     ),
     (
         "idor-receipt",
-        "Receipt IDOR",
-        "Broken Access Control",
-        "Order 1002 belongs to another team. The receipt endpoint only looks at the order ID.",
-        "Try /api/orders/1002 while signed in as team-a.",
+        "Contract 02",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         100,
         FLAGS["idor"],
     ),
     (
         "jwt-confusion",
-        "JWT Confusion",
-        "Cryptographic Failures",
-        "The API publishes its RSA public key, then trusts it as an HMAC secret too. Become admin.",
-        "Forge an HS256 token with role=admin. Issuer and audience are in /api/config.",
+        "Contract 03",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         200,
         FLAGS["jwt"],
     ),
     (
         "session-fixation",
-        "Fixated Session",
-        "Authentication",
-        "Sessions are accepted from the query string and are not rotated on login.",
-        "Give the support user a session ID you already know, then reuse it after they sign in.",
+        "Contract 04",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         150,
         FLAGS["session"],
     ),
     (
         "reset-token",
-        "Predictable Reset",
-        "Authentication",
-        "Password reset tokens are derived from the username and the current UTC date.",
-        "Request a reset for helpdesk, compute the token yourself, then use it.",
+        "Contract 05",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         100,
         FLAGS["reset"],
     ),
     (
         "ssrf-internal",
-        "Internal Fetch",
-        "Server-Side Request Forgery",
-        "The image fetcher will retrieve any URL the server can reach.",
-        "Fetch http://127.0.0.1:8000/internal/flag through /api/fetch.",
+        "Contract 06",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         150,
         FLAGS["ssrf"],
     ),
     (
         "path-traversal",
-        "Traversal",
-        "Broken Access Control",
-        "The file viewer joins a user-supplied name to the files directory without normalizing it.",
-        "Ask for ../flag.txt through /api/file.",
+        "Contract 07",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         100,
         FLAGS["traversal"],
     ),
     (
         "csrf-grant",
-        "CSRF Grant",
-        "Cross-Site Request Forgery",
-        "The admin grant action is a GET with no CSRF token.",
-        "While signed in as admin, open /admin/grant?team=team-a.",
+        "Contract 08",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         100,
         FLAGS["csrf"],
     ),
     (
         "stored-xss",
-        "Stored XSS",
-        "Cross-Site Scripting",
-        "Product reviews are rendered without escaping. The admin-only flag is at /xss/admin-flag. "
-        "Make the admin bot fetch it.",
-        "Leave a script review on a product, then report that product to the admin bot.",
+        "Contract 09",
+        "Contract",
+        "Recover the flag associated with this contract.",
+        None,
         150,
         FLAGS["xss"],
     ),
@@ -172,6 +184,7 @@ def _seed_xss_additions(conn):
     conn.execute(
         "INSERT INTO challenges(slug, title, category, description, hint, points, flag_hash) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (slug) DO UPDATE SET "
+        "title=EXCLUDED.title, category=EXCLUDED.category, "
         "description=EXCLUDED.description, hint=EXCLUDED.hint, points=EXCLUDED.points",
         (
             challenge[0],
@@ -189,6 +202,49 @@ def _seed_xss_additions(conn):
         "SELECT 1, 'team-b', %s WHERE NOT EXISTS ("
         "SELECT 1 FROM reviews WHERE product_id=1 AND author='team-b' AND body=%s)",
         (seed_body, seed_body),
+    )
+
+
+def _sync_challenge_metadata(conn):
+    for slug, title, category, description, hint, points, _ in CHALLENGES:
+        conn.execute(
+            "UPDATE challenges SET title=%s, category=%s, description=%s, hint=%s, points=%s "
+            "WHERE slug=%s",
+            (title, category, description, hint, points, slug),
+        )
+
+
+def _sync_flag_material(conn):
+    marker = conn.execute(
+        "SELECT value FROM secrets WHERE name='flag_version'"
+    ).fetchone()
+    if marker and marker["value"] == FLAG_VERSION:
+        return
+    for slug, _, _, _, _, _, flag in CHALLENGES:
+        conn.execute(
+            "UPDATE challenges SET flag_hash=%s WHERE slug=%s", (_hash(flag), slug)
+        )
+        secret = FLAG_SECRETS.get(slug)
+        if secret:
+            conn.execute(
+                "INSERT INTO secrets(name, value) VALUES (%s, %s) "
+                "ON CONFLICT (name) DO UPDATE SET value=EXCLUDED.value",
+                (secret, flag),
+            )
+    conn.execute(
+        "INSERT INTO secrets(name, value) VALUES ('flag_version', %s) "
+        "ON CONFLICT (name) DO UPDATE SET value=EXCLUDED.value",
+        (FLAG_VERSION,),
+    )
+    conn.execute(
+        "UPDATE orders SET delivery_note=%s WHERE id=1002",
+        (f"Delivered to team-b. Internal note: {FLAGS['idor']}",),
+    )
+    ensure_files()
+    conn.execute("DELETE FROM xss_leaks")
+    conn.execute(
+        "DELETE FROM reviews WHERE body LIKE '%/xss/%' "
+        "OR body LIKE '%admin-flag%' OR body LIKE '%flag{%'"
     )
 
 
@@ -217,6 +273,8 @@ def initialize():
         conn.execute("LOCK TABLE settings IN EXCLUSIVE MODE")
         if conn.execute("SELECT 1 FROM settings").fetchone():
             _seed_xss_additions(conn)
+            _sync_challenge_metadata(conn)
+            _sync_flag_material(conn)
             return
 
         private_pem, public_pem = _keypair()
@@ -269,6 +327,7 @@ def initialize():
                 ("traversal_flag", FLAGS["traversal"]),
                 ("csrf_flag", FLAGS["csrf"]),
                 ("xss_flag", FLAGS["xss"]),
+                ("flag_version", FLAG_VERSION),
                 ("support_order", "1002"),
                 ("jwt_kid", kid),
                 ("admin_sub", "admin"),
@@ -284,6 +343,7 @@ def initialize():
                 for slug, title, category, description, hint, points, flag in CHALLENGES
             ],
         )
+        _sync_challenge_metadata(conn)
 
 
 if __name__ == "__main__":

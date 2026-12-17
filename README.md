@@ -36,3 +36,31 @@ python3 pipeline.py web
 Use `python3 pipeline.py web --generate` to generate ordinary traffic against
 the running web lab first. See the [data layout](data/README.md) and
 [web runbook](labs/web/README.md).
+
+## Run the local analyst console
+
+From the repository root, with Python 3.10+ and Node.js 22.12+ (or 20.19+):
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r apps/api/requirements.txt
+npm --prefix apps/web ci
+npm --prefix apps/web run build
+python pipeline.py ssh
+python -m uvicorn apps.api.main:create_app --factory --host 127.0.0.1 --port 8001
+```
+
+Open <http://127.0.0.1:8001>. Select an alert, open a case, and click an
+entry in the evidence timeline to see its verified raw log line. The Cases
+tab lists saved cases. The console is a localhost tool without authentication.
+
+The API loads the pipeline batch when it starts. Restart it after generating
+a new batch. Set `NOXALYT_DATA_DIR` to use a different pipeline output directory.
+Case snapshots live in `data/local/cases.sqlite3` by default, or at the path
+specified by `NOXALYT_CASE_DB`. Preserve the original raw captures to keep
+evidence available. To work on the frontend, keep the API running and use
+`npm --prefix apps/web run dev`.
+
+To run the API integration tests, install `apps/api/requirements-test.txt`
+and run `python -m unittest discover -s apps/api/tests`.

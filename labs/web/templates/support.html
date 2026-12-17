@@ -8,10 +8,10 @@
   {% if section == 'notes' %}
   <p class="muted">Internal handoff note for the support queue.</p>
   <p>Vault order: <code>{{ order_id }}</code></p>
-  <p>Session flag: <code>{{ flag }}</code></p>
+  <p>Vault reference: <code>{{ flag }}</code></p>
   {% else %}
   <p class="muted">Reset desk note. Keep this out of customer-facing replies.</p>
-  <p>Reset flag: <code>{{ flag }}</code></p>
+  <p>Recovery reference: <code>{{ flag }}</code></p>
   {% endif %}
 </div>
 {% endblock %}
