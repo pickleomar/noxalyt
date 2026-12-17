@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sys
+from uuid import NAMESPACE_URL, uuid5
 
 
 RULE_ID = "ssh-success-after-failures"
@@ -137,8 +138,9 @@ def build_alert(success, failure_ids):
     the same events produces the same ID. ``triggered_at`` is the time of the
     success itself, for the same reason.
     """
+    identity = f"noxalyt:{RULE_ID}:v1:{success['event_id']}"
     return {
-        "alert_id": f"{RULE_ID}:{success['event_id']}",
+        "alert_id": f"alt_{uuid5(NAMESPACE_URL, identity)}",
         "rule_id": RULE_ID,
         "triggered_at": success["timestamp"],
         # Matching failures in time order, then the triggering success.

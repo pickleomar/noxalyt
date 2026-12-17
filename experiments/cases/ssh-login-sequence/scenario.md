@@ -15,7 +15,7 @@ authentication and disconnect records.
 
 Normalization should produce seven unique events across the two captures;
 disconnect records are excluded. Preserve the original UTC timestamps and
-physical line references. These expectations are sample acceptance checks,
+physical line references in `raw_ref`; event IDs are opaque UUID-based identifiers. These expectations are sample acceptance checks,
 not rules embedded in the parser or detection code. For independent detection
 evaluation, the baseline is a legitimate login; the sequence is the positive
 case of repeated failed authentication followed by success for the same user
@@ -36,3 +36,8 @@ PYTHONPATH=src python3 -m noxalyt.detection.ssh_bruteforce data/samples/ssh-even
 ```
 
 Run the detection tests with `python3 -m unittest discover -s tests`.
+
+The unified saved-capture command is `python3 pipeline.py ssh`. It writes
+normalized events, actual alerts and the event-to-raw-evidence mapping under
+`data/samples/`. The expected-alert file remains an independently reviewed test
+expectation; the pipeline never reads it.

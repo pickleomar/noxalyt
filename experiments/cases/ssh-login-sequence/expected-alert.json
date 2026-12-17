@@ -1,15 +1,15 @@
 [
   {
-    "alert_id": "ssh-success-after-failures:labs/ssh/samples/login-sequence.txt#L11",
+    "alert_id": "alt_ca0bb9a0-ee51-52d7-8629-b59306e6458c",
     "rule_id": "ssh-success-after-failures",
     "triggered_at": "2026-12-04T17:02:51.438521742Z",
     "evidence_ids": [
-      "labs/ssh/samples/login-sequence.txt#L1",
-      "labs/ssh/samples/login-sequence.txt#L3",
-      "labs/ssh/samples/login-sequence.txt#L5",
-      "labs/ssh/samples/login-sequence.txt#L7",
-      "labs/ssh/samples/login-sequence.txt#L9",
-      "labs/ssh/samples/login-sequence.txt#L11"
+      "evt_ca13d81d-4c90-5781-b1ff-9910670f30a4",
+      "evt_25598f42-0b0f-5250-92f0-897047d1b6cb",
+      "evt_74f7d433-52c9-5d28-8e06-06d31d424aad",
+      "evt_abefd2c1-0050-583d-a799-9457d4bdf92e",
+      "evt_78c17ee6-19a2-53a4-b086-b22d2faae778",
+      "evt_00818ef1-9a73-5965-b37a-832509b309c5"
     ],
     "host": "ssh-server",
     "source_ip": "172.23.0.3",

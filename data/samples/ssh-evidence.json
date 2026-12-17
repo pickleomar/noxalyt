@@ -1,0 +1,65 @@
+{
+  "evt_0f209bb0-08ec-58dc-a936-d74ab79f566f": {
+    "raw_sha256": "34bc9341412ce93a516ba83dd47e0d6b1aba7450cdbd217afd19c9c5ec1768eb",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/baseline.txt",
+        "line": 1
+      }
+    ]
+  },
+  "evt_ca13d81d-4c90-5781-b1ff-9910670f30a4": {
+    "raw_sha256": "a1dd5b082b5686f3f96fda5664c8a69dedd76068fedf62f18f7d2a812e240baa",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/login-sequence.txt",
+        "line": 1
+      }
+    ]
+  },
+  "evt_25598f42-0b0f-5250-92f0-897047d1b6cb": {
+    "raw_sha256": "9be8ed3eb74c91e427e4d2d8b2dde685b18c68fdeefb973d071622f41760e1b8",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/login-sequence.txt",
+        "line": 3
+      }
+    ]
+  },
+  "evt_74f7d433-52c9-5d28-8e06-06d31d424aad": {
+    "raw_sha256": "58caf82e6ae30695acc571cb8e5c1fc80df031926da0d7d0a4ee264221997560",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/login-sequence.txt",
+        "line": 5
+      }
+    ]
+  },
+  "evt_abefd2c1-0050-583d-a799-9457d4bdf92e": {
+    "raw_sha256": "2f0393cf8c1112d53d46358530c2aed84d42da0d0bd66600d7dfa6b5a77a8f81",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/login-sequence.txt",
+        "line": 7
+      }
+    ]
+  },
+  "evt_78c17ee6-19a2-53a4-b086-b22d2faae778": {
+    "raw_sha256": "1e89975999932ab78662f94be7468550a89c1062102058aa545f9c6a150b0b3f",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/login-sequence.txt",
+        "line": 9
+      }
+    ]
+  },
+  "evt_00818ef1-9a73-5965-b37a-832509b309c5": {
+    "raw_sha256": "b7f3261a2194deccaa4095601e28e85607cbc2921a2fb0e6a90d68283151fbc8",
+    "raw_refs": [
+      {
+        "path": "labs/ssh/samples/login-sequence.txt",
+        "line": 11
+      }
+    ]
+  }
+}

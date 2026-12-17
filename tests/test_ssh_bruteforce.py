@@ -50,8 +50,8 @@ class SharedExampleTests(unittest.TestCase):
 
     def setUp(self):
         events = list(read_events([SAMPLE_EVENTS]))
-        self.positive = [e for e in events if "login-sequence" in e["event_id"]]
-        self.baseline = [e for e in events if "baseline" in e["event_id"]]
+        self.positive = [e for e in events if "login-sequence" in e["raw_ref"]["path"]]
+        self.baseline = [e for e in events if "baseline" in e["raw_ref"]["path"]]
 
     def test_positive_example_produces_the_expected_alert(self):
         expected = json.loads(EXPECTED_ALERT.read_text(encoding="utf-8"))
