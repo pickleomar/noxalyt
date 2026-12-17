@@ -20,13 +20,19 @@ if [ "$target" = ssh ]; then
     exit 0
 fi
 
-mkdir -p labs/web/runs
-WEB_RUN_DIR=$(mktemp -d "$PWD/labs/web/runs/$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+. labs/common/capture.sh
+WEB_DATA_DIR="$PWD/data/local/web"
+run_dir=$(capture_new_run "$WEB_DATA_DIR/runs")
+WEB_RUN_DIR="$run_dir/raw"
 export WEB_RUN_DIR
+# Container UID mappings differ across Docker hosts. Only the mounted raw
+# directory needs write access from the containers.
 chmod 777 "$WEB_RUN_DIR"
-printf '%s\n' "$WEB_RUN_DIR" > labs/web/.last-run
-printf 'Evidence: %s\n' "$WEB_RUN_DIR"
 if [ "$target" = both ]; then
     docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml up -d --build ssh-server ssh-client
 fi
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml up -d --build --force-recreate web-app web-nginx web-db
+marker=$(capture_as_owner mktemp "$WEB_DATA_DIR/.last-run.XXXXXX")
+printf '%s\n' "${run_dir##*/}" | capture_as_owner tee "$marker" >/dev/null
+capture_as_owner mv -f "$marker" "$WEB_DATA_DIR/.last-run"
+printf 'Evidence: %s\n' "$WEB_RUN_DIR"

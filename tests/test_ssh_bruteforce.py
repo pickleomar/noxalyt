@@ -19,7 +19,7 @@ from noxalyt.detection.ssh_bruteforce import (  # noqa: E402
     read_events,
 )
 
-SAMPLE_EVENTS = ROOT / "data" / "samples" / "ssh-events.jsonl"
+SAMPLE_EVENTS = ROOT / "data/samples/ssh/normalized/ssh-events.jsonl"
 EXPECTED_ALERT = ROOT / "experiments" / "cases" / "ssh-login-sequence" / "expected-alert.json"
 
 

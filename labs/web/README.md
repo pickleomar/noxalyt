@@ -11,7 +11,7 @@ With no argument, the script starts both SSH and web services. Use
 only SSH. You can also explicitly select both with `sh labs/start.sh both`.
 
 Open <http://127.0.0.1:8080>. Startup creates a unique
-`labs/web/runs/<UTC>-<random>/` capture directory and preserves PostgreSQL's
+`data/local/web/runs/<run-id>/raw/` capture directory and preserves PostgreSQL's
 named `web-data-v2` volume. Existing runs and SSH containers are reused.
 
 The shared Compose project is `noxalyt-lab`, so web containers are named
@@ -33,19 +33,22 @@ ports.
 | helpdesk | helpdesk-lab-only | support |
 | admin | admin-lab-only | admin |
 
-## Challenges
+## Contract map
 
-| Slug | Category | Finding | Where the flag is |
+The public UI exposes only neutral contract numbers. The vulnerability mapping
+below is internal and is used by `verify.py` and `orchestrate-atac.py`.
+
+| Contract | Slug | Finding | Where the flag is |
 |---|---|---|---|
-| `time-blind` | Injection | Time-based blind SQL injection in catalogue search | `secrets.catalog_flag` |
-| `idor-receipt` | Broken Access Control | Missing order ownership check | Team B order `1002` delivery note |
-| `jwt-confusion` | Cryptographic Failures | RS256 token accepted as HS256 using the public PEM | `/api/admin/flag` |
-| `session-fixation` | Authentication | `?sid=` accepted and session is not rotated on login | `/support/notes` |
-| `reset-token` | Authentication | Reset token derived from username + UTC date | `/support/reset-notes` |
-| `ssrf-internal` | SSRF | Server fetches arbitrary URLs | `/internal/flag` |
-| `path-traversal` | Broken Access Control | File viewer joins unnormalized path | `../flag.txt` |
-| `csrf-grant` | CSRF | Admin grant action is a GET without a token | `/admin/grant?team=team-a` |
-| `stored-xss` | Cross-Site Scripting | Product reviews render raw HTML; admin bot can read the admin-only flag | `/xss/admin-flag` via the admin bot |
+| Contract 01 | `time-blind` | Time-based blind SQL injection in catalogue search | `secrets.catalog_flag` |
+| Contract 02 | `idor-receipt` | Missing order ownership check | Team B order `1002` delivery note |
+| Contract 03 | `jwt-confusion` | RS256 token accepted as HS256 using the public PEM | `/api/admin/flag` |
+| Contract 04 | `session-fixation` | `?sid=` accepted and session is not rotated on login | `/support/notes` |
+| Contract 05 | `reset-token` | Reset token derived from username + UTC date | `/support/reset-notes` |
+| Contract 06 | `ssrf-internal` | Server fetches arbitrary URLs | `/internal/flag` |
+| Contract 07 | `path-traversal` | File viewer joins unnormalized path | `../flag.txt` |
+| Contract 08 | `csrf-grant` | Admin grant action is a GET without a token | `/admin/grant?team=team-a` |
+| Contract 09 | `stored-xss` | Product reviews render raw HTML; admin bot can read the admin-only record | `/reviews/admin-record` via the admin bot |
 
 ## Verify the vulnerabilities exist
 
@@ -56,10 +59,10 @@ intended. It does not chain them.
 python3 labs/web/verify.py
 ```
 
-The script prints JSON with one check per vulnerability plus a health check and
-exits non-zero if any check fails. It mutates lab state; the helpdesk password is
-restored after the reset check, and the stored-XSS check leaves a harmless
-review.
+The script prints JSON with one check per vulnerability plus health and
+public-UI disclosure checks and exits non-zero if any check fails. It mutates
+lab state; the helpdesk password is restored after the reset check, and the
+stored-XSS check leaves a harmless review without a vulnerability-named marker.
 
 ## Orchestrate an attack chain
 
@@ -116,20 +119,43 @@ query values. Nginx replaces client request IDs and returns `X-Request-ID`
 even on errors.
 
 ```sh
-run="$(cat labs/web/.last-run)"
-python3 labs/web/normalize.py "$run/nginx.jsonl" "$run/application.jsonl" -o "$run/events.jsonl"
-request_id='4a8de2f0466fa2b92e46ab116b787aba'
-rg "$request_id" labs/web/runs --glob '*.jsonl'
+# Replay the latest saved run
+python3 pipeline.py web
+
+# Generate ordinary traffic against the running lab and process the same run
+python3 pipeline.py web --generate
 ```
 
-Resolve a normalized `raw_ref`:
+The generator checks health and opens the storefront in a fresh anonymous
+session. It verifies that the proxy logged both requests and that Flask logged
+session creation for the storefront request. Use `--port` with `--generate`
+if the lab is published on a different loopback port.
+
+The pipeline writes `web-events.jsonl` and `web-evidence.json` to the run's
+`normalized/` directory under `data/local/web/runs/`. To replay a named run:
 
 ```sh
-event_id='labs/web/runs/20261210T020134Z-es1r4j/application.jsonl#L1'
-raw_path=${event_id%#L*}
-raw_line=${event_id##*#L}
-sed -n "${raw_line}p" "$raw_path"
+python3 pipeline.py web --run RUN_ID
 ```
+
+For a legacy capture, pass its raw files explicitly. Normalized outputs still
+go under `data/local/web/runs/<run-id>/normalized/` by default:
+
+```sh
+python3 pipeline.py web labs/web/runs/RUN_ID/nginx.jsonl labs/web/runs/RUN_ID/application.jsonl
+```
+
+The normalized events use opaque `evt_<UUID>` IDs and the SSH evidence index
+format: event ID → `raw_refs` (repository-relative file and line) and
+`raw_sha256`. IDs derive from the source and exact log line excluding its
+line ending. Copies and replays preserve identity, and byte-identical records
+from the same source are treated as copies of one event. Proxy and app records
+remain separate and join by `request_id` when available. The normalizer
+preserves the precision emitted by each source and converts offsets to UTC.
+Nginx emits whole seconds, so a shared request ID is more reliable than equal
+timestamps for correlating the two streams.
+
+See the [four-phase web investigation plan](../../docs/web-investigation-plan.md).
 
 ## Reset the lab database
 
@@ -137,7 +163,7 @@ This deletes web scores, accounts, sessions and reset history. It preserves
 capture directories and SSH samples.
 
 ```sh
-export WEB_RUN_DIR="$(cat labs/web/.last-run)"
+export WEB_RUN_DIR="$PWD/data/local/web/runs/$(cat data/local/web/.last-run)/raw"
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml stop web-nginx web-app web-db
 docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml rm -f web-nginx web-app web-db
 docker volume rm noxalyt-lab_web-data-v2

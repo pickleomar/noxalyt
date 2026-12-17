@@ -6,9 +6,9 @@ The containers share an isolated internal network with no published ports.
 Each run collects timestamped server logs from its own start time, including
 authentication and disconnect records.
 
-- `labs/ssh/samples/baseline.txt`: one login as `reg-user` with the lab password.
+- `data/samples/ssh/raw/baseline.txt`: one login as `reg-user` with the lab password.
   Expected: one successful authentication on physical line 1.
-- `labs/ssh/samples/login-sequence.txt`: five separate login attempts with
+- `data/samples/ssh/raw/login-sequence.txt`: five separate login attempts with
   `wrong-password`, followed by one with the correct lab password.
   Expected: failures on physical lines 1, 3, 5, 7, and 9, followed by success
   on line 11. All six attempts use `reg-user` and source IP `172.23.0.3`.
@@ -21,7 +21,7 @@ evaluation, the baseline is a legitimate login; the sequence is the positive
 case of repeated failed authentication followed by success for the same user
 and source. It is a controlled simulation, not evidence of compromise.
 
-Use the saved captures for evaluation. Rerunning `collect.sh` overwrites them.
+Use the saved captures for evaluation. New runs from `collect.sh` are saved under `data/local/ssh/runs/`.
 
 ## Expected alert
 
@@ -32,12 +32,12 @@ Detection code must not read this file; only the tests compare against it.
 Reproduce the alerts from the repository root:
 
 ```sh
-PYTHONPATH=src python3 -m noxalyt.detection.ssh_bruteforce data/samples/ssh-events.jsonl
+PYTHONPATH=src python3 -m noxalyt.detection.ssh_bruteforce data/samples/ssh/normalized/ssh-events.jsonl
 ```
 
 Run the detection tests with `python3 -m unittest discover -s tests`.
 
 The unified saved-capture command is `python3 pipeline.py ssh`. It writes
 normalized events, actual alerts and the event-to-raw-evidence mapping under
-`data/samples/`. The expected-alert file remains an independently reviewed test
+`data/samples/ssh/normalized/`. The expected-alert file remains an independently reviewed test
 expectation; the pipeline never reads it.
