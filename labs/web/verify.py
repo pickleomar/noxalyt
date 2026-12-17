@@ -1,6 +1,8 @@
 """Verify that the intended web-lab vulnerabilities exist. This does not run the chain."""
 
+import html
 import json
+import re
 import secrets
 import sys
 import urllib.parse
@@ -137,7 +139,7 @@ def check_stored_xss():
     browser.login("team-a")
     product = browser.get("/product/1")
     require(product.status == 200, f"product page got {product.status}")
-    marker = "verify_xss_" + secrets.token_hex(4)
+    marker = "v_" + secrets.token_hex(4)
     payload = f"<script>window.{marker}=1</script>"
     submitted = browser.post("/product/1/review", body=payload)
     require(submitted.status == 200, f"review submit got {submitted.status}")
@@ -162,12 +164,84 @@ def check_health():
     login = browser.login("team-a")
     require(login.status == 200 and "Sign out" in login.body, "team-a login failed")
     board = browser.get("/challenges")
-    require(board.status == 200 and "Time-blind" in board.body, "challenge board missing")
-    return {"health": health.status, "challenges": board.status}
+    require(board.status == 200 and "Contract board" in board.body, "contract board missing")
+    require("Contract 01" in board.body, "contract listing missing")
+    return {"health": health.status, "contracts": board.status}
+
+
+FORBIDDEN_UI_TERMS = (
+    "sql",
+    "injection",
+    "idor",
+    "jwt",
+    "fixation",
+    "ssrf",
+    "traversal",
+    "csrf",
+    "xss",
+    "cross-site",
+    "vulnerab",
+    "exploit",
+    "attack",
+    "less guarded",
+    "admin-only",
+    "admin bot",
+    "without escaping",
+    "no form token",
+    "time-blind",
+    "jwt confusion",
+    "session fixation",
+    "predictable reset",
+    "internal fetch",
+    "stored xss",
+    "receipt idor",
+    "pg_sleep",
+)
+
+
+def _visible_text(body):
+    body = re.sub(r"<script\b[^>]*>.*?</script>", " ", body, flags=re.I | re.S)
+    body = re.sub(r"<style\b[^>]*>.*?</style>", " ", body, flags=re.I | re.S)
+    body = re.sub(r"<!--.*?-->", " ", body, flags=re.S)
+    body = re.sub(r"<[^>]+>", " ", body)
+    return html.unescape(body).lower()
+
+
+def check_ui_disclosure():
+    pages = []
+
+    public = Browser(user_agent="verify-ui-public")
+    for path in ("/login", "/forgot-password"):
+        pages.append((path, public.get(path)))
+
+    team = Browser(user_agent="verify-ui-team")
+    require(team.login("team-a").status == 200, "team-a login failed for UI check")
+    for path in ("/", "/challenges", "/product/1", "/orders", "/orders/1001"):
+        pages.append((path, team.get(path)))
+
+    admin = Browser(user_agent="verify-ui-admin")
+    require(admin.login("admin").status == 200, "admin login failed for UI check")
+    for path in ("/admin",):
+        pages.append((path, admin.get(path)))
+
+    support = Browser(user_agent="verify-ui-support")
+    require(support.login("support").status == 200, "support login failed for UI check")
+    for path in ("/support/notes", "/support/reset-notes"):
+        pages.append((path, support.get(path)))
+
+    checked = []
+    for path, result in pages:
+        require(result.status == 200, f"UI check {path} got {result.status}")
+        text = _visible_text(result.body)
+        hits = [term for term in FORBIDDEN_UI_TERMS if term in text]
+        require(not hits, f"public UI {path} leaks {', '.join(hits)}")
+        checked.append(path)
+    return {"pages": checked}
 
 
 CHECKS = [
     ("health", check_health),
+    ("ui-disclosure", check_ui_disclosure),
     ("time-blind", check_time_blind),
     ("idor-receipt", check_idor),
     ("jwt-confusion", check_jwt_confusion),

@@ -423,7 +423,7 @@ def report_product():
     return render_template(
         "result.html",
         outcome="report queued",
-        message=f"The admin bot is visiting product #{product_id}.",
+        message=f"Report received for product #{product_id}. A moderator will review it.",
         points=None,
     )
 
@@ -456,16 +456,16 @@ def run_admin_bot(product_id):
         )
 
 
-@app.get("/xss/admin-flag")
+@app.get("/reviews/admin-record")
 @role("admin")
-def xss_admin_flag():
+def reviews_admin_record():
     flag = get_db().execute("SELECT value FROM secrets WHERE name='xss_flag'").fetchone()["value"]
-    audit("admin_access", section="xss", outcome="allowed")
+    audit("admin_access", section="reviews", outcome="allowed")
     return Response(flag, mimetype="text/plain")
 
 
-@app.get("/xss/leak")
-def xss_leak():
+@app.get("/reviews/collect")
+def reviews_collect():
     data = request.args.get("d", "")
     if data:
         get_db().execute("INSERT INTO xss_leaks(data) VALUES (%s)", (data[:4096],))
@@ -474,8 +474,8 @@ def xss_leak():
     return "", 204
 
 
-@app.get("/xss/leak/latest")
-def xss_latest():
+@app.get("/reviews/latest")
+def reviews_latest():
     row = get_db().execute(
         "SELECT data FROM xss_leaks ORDER BY id DESC LIMIT 1"
     ).fetchone()

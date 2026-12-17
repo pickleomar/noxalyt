@@ -3,6 +3,8 @@
 - `data/local/` holds private working data and is ignored by Git. A web run
   lives under `data/local/web/runs/<run-id>/`, with original logs in `raw/`
   and derived `web-events.jsonl` and `web-evidence.json` in `normalized/`.
+  Detection artifacts go in the run's `detection/` directory. The CSV is a
+  review sheet, and the report records the input hashes and rule settings.
   The lab writes raw records and the pipeline writes derived files. SSH
   collections use the same structure under `data/local/ssh/runs/<run-id>/`.
 - `data/samples/` holds curated, shareable fixtures. The bundled SSH

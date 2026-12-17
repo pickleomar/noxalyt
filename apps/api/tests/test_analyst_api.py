@@ -1,0 +1,99 @@
+import hashlib
+import json
+import shutil
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from apps.api.main import ROOT, create_app
+
+
+class AnalystApiTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.data = self.root / "batch"
+        self.data.mkdir()
+        self.db = self.root / "cases.sqlite3"
+        for name in ("ssh-alerts.jsonl", "ssh-investigations.jsonl", "ssh-evidence.json"):
+            shutil.copy(ROOT / "data/samples/ssh/normalized" / name, self.data / name)
+        self.raw = self.root / "data/samples/ssh/raw/login-sequence.txt"
+        self.raw.parent.mkdir(parents=True)
+        shutil.copy(ROOT / self.raw.relative_to(self.root), self.raw)
+        self.alert = json.loads((self.data / "ssh-alerts.jsonl").read_text())
+        self.route = f"/api/alerts/{self.alert['alert_id']}"
+        self.event_id = self.alert["evidence_ids"][-1]
+        self.client = self.new_client()
+
+    def new_client(self):
+        client = TestClient(create_app(self.data, self.db, self.root))
+        self.addCleanup(client.close)
+        return client
+
+    def test_full_case_flow_and_reload(self):
+        matching = self.client.get("/api/alerts", params={"q": "REG-USER", "limit": 1}).json()
+        self.assertEqual(matching, {"items": [self.alert], "total": 1})
+        self.assertEqual(self.client.get("/api/alerts?offset=1").json()["items"], [])
+        self.assertEqual(self.client.get("/api/alerts?q=unknown").json()["total"], 0)
+        investigation = self.client.get(self.route).json()["investigation"]
+        self.assertEqual(investigation["verified_failure_count"], 5)
+        self.assertTrue(investigation["triggering_success_verified"])
+
+        def open_case(_):
+            return self.client.post(self.route + "/case")
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = list(pool.map(open_case, range(2)))
+        self.assertEqual({first.status_code, second.status_code}, {200, 201})
+        self.assertEqual(first.json(), second.json())
+        case_id = first.json()["case_id"]
+        self.assertEqual(self.client.get(self.route).json()["case_id"], case_id)
+        case_path = f"/api/cases/{case_id}"
+
+        (self.data / "ssh-alerts.jsonl").write_text("")
+        (self.data / "ssh-investigations.jsonl").write_text("")
+        (self.data / "ssh-evidence.json").write_text("{}")
+        restarted = self.new_client()
+        self.assertEqual(restarted.get("/api/alerts").json()["total"], 0)
+        self.assertEqual(restarted.get("/api/cases").json()["total"], 1)
+        self.assertEqual(restarted.get(case_path).json()["investigation"], investigation)
+        record = restarted.get(f"{case_path}/evidence/{self.event_id}").json()
+        self.assertEqual(record["raw_ref"]["line"], 11)
+        self.assertIn("Accepted password", record["record"])
+        self.assertEqual(restarted.get(f"{case_path}/evidence/unrelated").status_code, 404)
+
+    def test_missing_finding_and_missing_or_modified_evidence(self):
+        (self.data / "ssh-investigations.jsonl").write_text("")
+        restarted = self.new_client()
+        self.assertIsNone(restarted.get(self.route).json()["investigation"])
+        endpoint = f"{self.route}/evidence/{self.event_id}"
+        self.raw.write_text(self.raw.read_text().replace("Accepted password", "Changed password"))
+        self.assertEqual(restarted.get(endpoint).status_code, 409)
+        self.raw.unlink()
+        self.assertEqual(restarted.get(endpoint).status_code, 409)
+
+    def test_cited_path_cannot_escape_evidence_root(self):
+        with tempfile.NamedTemporaryFile(mode="w") as external:
+            external.write("outside")
+            external.flush()
+            mapping_path = self.data / "ssh-evidence.json"
+            mapping = json.loads(mapping_path.read_text())
+            mapping[self.event_id] = {
+                "raw_refs": [{"path": external.name, "line": 1}],
+                "raw_sha256": hashlib.sha256(b"outside").hexdigest(),
+            }
+            mapping_path.write_text(json.dumps(mapping))
+            result = self.new_client().get(f"{self.route}/evidence/{self.event_id}")
+            self.assertEqual(result.status_code, 409)
+            self.assertNotIn("outside", result.text)
+
+    def test_bad_batch_reports_error_without_hiding_saved_cases(self):
+        self.assertEqual(self.client.post(self.route + "/case").status_code, 201)
+        (self.data / "ssh-alerts.jsonl").write_text("{bad")
+        restarted = self.new_client()
+        self.assertEqual(restarted.get("/api/alerts").status_code, 503)
+        self.assertEqual(restarted.get("/api/cases").json()["total"], 1)
