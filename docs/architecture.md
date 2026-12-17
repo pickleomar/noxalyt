@@ -1,4 +1,4 @@
-![[noxalytHLD 1.png]]
+![Noxalyt high-level design](diagrams/noxalytHLD.png)
 
 
 # Noxalyt architecture reading guide

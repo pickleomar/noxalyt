@@ -2,7 +2,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-mkdir -p samples
+. ../common/capture.sh
+capture_root="$(cd ../.. && pwd)/data/local/ssh/runs"
+run_dir=$(capture_new_run "$capture_root")
 
 docker compose up -d --build --wait
 
@@ -31,7 +33,7 @@ collect() {
               $(grep -c 'Received disconnect' <<< "$logs") -eq 1 &&
               $(grep -c 'Disconnected from user' <<< "$logs") -eq 1 ]]; then
 
-            printf '%s\n' "$logs" > "$output"
+            printf '%s\n' "$logs" | capture_as_owner tee "$output" >/dev/null
             echo "Saved: $output"
             return 0
         fi
@@ -50,7 +52,7 @@ START=$(date -u +%Y-%m-%dT%H:%M:%S.%NZ)
 
 ssh_attempt 'ssh-lab-only-42'
 
-collect "$START" samples/baseline.txt 0
+collect "$START" "$run_dir/raw/baseline.txt" 0
 
 # Login sequence: five failures followed by success
 echo "[*] Generating login sequence"
@@ -66,4 +68,4 @@ done
 
 ssh_attempt 'ssh-lab-only-42'
 
-collect "$START" samples/login-sequence.txt 5
+collect "$START" "$run_dir/raw/login-sequence.txt" 5

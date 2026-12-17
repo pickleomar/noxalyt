@@ -8,16 +8,16 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from pipeline import run
-from labs.ssh.normalize import normalize
+sys.path.insert(0, str(ROOT / "src"))
+from noxalyt.pipeline import run
+from noxalyt.ingest.ssh import normalize
 from noxalyt.investigation import investigate_ssh
 
 
 class PipelineTests(unittest.TestCase):
     def test_replay_keeps_ids_and_every_alert_reference_resolves(self):
-        captures = [ROOT / "labs/ssh/samples/baseline.txt",
-                    ROOT / "labs/ssh/samples/login-sequence.txt"]
+        captures = [ROOT / "data/samples/ssh/raw/baseline.txt",
+                    ROOT / "data/samples/ssh/raw/login-sequence.txt"]
         with tempfile.TemporaryDirectory() as directory:
             events, alerts, outputs = run(captures, Path(directory))
             self.assertEqual((len(events), len(alerts)), (7, 1))
@@ -43,7 +43,7 @@ class PipelineTests(unittest.TestCase):
                              [1, 3, 5, 7, 9, 11])
 
     def test_investigation_discloses_missing_and_unverified_records(self):
-        captures = [ROOT / "labs/ssh/samples/login-sequence.txt"]
+        captures = [ROOT / "data/samples/ssh/raw/login-sequence.txt"]
         with tempfile.TemporaryDirectory() as directory:
             events, (alert,), outputs = run(captures, Path(directory))
             index = json.loads(outputs["evidence"].read_text())
@@ -63,7 +63,7 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn(changed_ref_id, finding["evidence_ids"])
 
     def test_copy_and_line_shift_keep_identity_but_changes_do_not(self):
-        original = ROOT / "labs/ssh/samples/login-sequence.txt"
+        original = ROOT / "data/samples/ssh/raw/login-sequence.txt"
         # Normalizer accepts only captures within the repository.
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             copied = Path(directory) / "renamed.txt"

@@ -13,12 +13,9 @@ chmod +x labs/ssh/collect.sh
 
 The script builds and starts the lab, executes both authentication scenarios and collects timestamped SSH logs.
 
-Generated files:
-
-- `labs/ssh/samples/baseline.txt` - One successful login.
-- `labs/ssh/samples/login-sequence.txt` - Five failed logins followed by a successful login.
-
-Both files are automatically overwritten after successful collection. All logs are generated through real SSH connections.
+Each collection creates a separate `data/local/ssh/runs/<run-id>/raw/`
+directory with `baseline.txt` and `login-sequence.txt`. Review outputs in that
+run directory. The bundled reference captures live in `data/samples/ssh/raw/`.
 
 ## Manual testing
 
@@ -52,11 +49,10 @@ Generated samples remain available on the host.
 
 ## Normalize existing captures
 
-Preserve the saved captures: `collect.sh` overwrites them. From the repository
-root, run:
+From the repository root, run:
 
 ```sh
-python3 labs/ssh/normalize.py labs/ssh/samples/baseline.txt labs/ssh/samples/login-sequence.txt -o data/samples/ssh-events.jsonl
+python3 labs/ssh/normalize.py data/samples/ssh/raw/baseline.txt data/samples/ssh/raw/login-sequence.txt -o data/samples/ssh/normalized/ssh-events.jsonl
 ```
 
 The normalizer uses only the Python standard library. Each password authentication
@@ -74,16 +70,16 @@ python3 pipeline.py ssh
 This reads the two saved captures, normalizes and deduplicates their records,
 runs detection, investigates each alert, and writes these files together:
 
-- `data/samples/ssh-events.jsonl`: normalized events.
-- `data/samples/ssh-alerts.jsonl`: actual detector output, with `alt_<UUID>` IDs.
-- `data/samples/ssh-evidence.json`: event ID → original file/line references and record hash.
-- `data/samples/ssh-investigations.jsonl`: one read-only finding per alert,
+- `data/samples/ssh/normalized/ssh-events.jsonl`: normalized events.
+- `data/samples/ssh/normalized/ssh-alerts.jsonl`: actual detector output, with `alt_<UUID>` IDs.
+- `data/samples/ssh/normalized/ssh-evidence.json`: event ID → original file/line references and record hash.
+- `data/samples/ssh/normalized/ssh-investigations.jsonl`: one read-only finding per alert,
   with a cited timeline, verified counts, limitations, and missing or unverified IDs.
 
 For another capture batch:
 
 ```sh
-python3 pipeline.py ssh labs/ssh/samples/login-sequence.txt --output-dir data/runs/ssh-review
+python3 pipeline.py ssh data/local/ssh/runs/RUN_ID/raw/baseline.txt data/local/ssh/runs/RUN_ID/raw/login-sequence.txt
 ```
 
 Outputs are replaced with the current batch on each run. This command processes
@@ -106,7 +102,6 @@ Consumers must treat IDs as opaque. Resolve an alert's `evidence_ids` through
 Verify the raw record hash before using a reference if captures may have been
 replaced. This mapping does not archive captures: preserve referenced raw files.
 
-This replaces the earlier `path#Lnumber` event IDs. Regenerated sample events,
-alerts and the expected-alert fixture use the new IDs. Old saved downstream
-artifacts must be regenerated or migrated before mixing them with this batch.
-Web event IDs still use their existing format; this change covers SSH only.
+The legacy `labs/ssh/samples` path still resolves to the reference captures
+so existing case evidence retains a valid source. New records cite the
+canonical location under `data/samples/ssh/raw/`.
