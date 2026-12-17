@@ -17,7 +17,7 @@
       <nav class="nav">
         <a href="{{ url_for('store') }}">Store</a>
         <a href="{{ url_for('orders') }}">Orders</a>
-        <a href="{{ url_for('challenges') }}">Challenges</a>
+        <a href="{{ url_for('challenges') }}">Contracts</a>
         <a href="{{ url_for('scoreboard') }}">Scoreboard</a>
         {% if current_user.role == 'support' %}<a href="{{ url_for('support_notes') }}">Support</a>{% endif %}
         {% if current_user.role == 'admin' %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
