@@ -1,0 +1,18 @@
+[
+  {
+    "alert_id": "ssh-success-after-failures:labs/ssh/samples/login-sequence.txt#L11",
+    "rule_id": "ssh-success-after-failures",
+    "triggered_at": "2026-12-04T17:02:51.438521742Z",
+    "evidence_ids": [
+      "labs/ssh/samples/login-sequence.txt#L1",
+      "labs/ssh/samples/login-sequence.txt#L3",
+      "labs/ssh/samples/login-sequence.txt#L5",
+      "labs/ssh/samples/login-sequence.txt#L7",
+      "labs/ssh/samples/login-sequence.txt#L9",
+      "labs/ssh/samples/login-sequence.txt#L11"
+    ],
+    "host": "ssh-server",
+    "source_ip": "172.23.0.3",
+    "username": "reg-user"
+  }
+]

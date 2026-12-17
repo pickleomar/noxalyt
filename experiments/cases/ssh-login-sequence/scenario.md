@@ -22,3 +22,17 @@ case of repeated failed authentication followed by success for the same user
 and source. It is a controlled simulation, not evidence of compromise.
 
 Use the saved captures for evaluation. Rerunning `collect.sh` overwrites them.
+
+## Expected alert
+
+`expected-alert.json` holds the reviewed alert for rule
+`ssh-success-after-failures`: one alert triggered by the success on line 11,
+citing the five failures and the success. The baseline produces no alert.
+Detection code must not read this file; only the tests compare against it.
+Reproduce the alerts from the repository root:
+
+```sh
+PYTHONPATH=src python3 -m noxalyt.detection.ssh_bruteforce data/samples/ssh-events.jsonl
+```
+
+Run the detection tests with `python3 -m unittest discover -s tests`.
