@@ -8,6 +8,7 @@ from noxalyt.ingest.ssh import normalize
 from noxalyt.ingest.web_capture import generate, verify_capture
 from noxalyt.ingest.web import normalize as normalize_web
 from noxalyt.detection.ssh_bruteforce import detect
+from noxalyt.detection.web_batch import run_detection
 from noxalyt.investigation import investigate_ssh
 from noxalyt.paths import LOCAL_DATA, ROOT, SSH_SAMPLE
 
@@ -92,7 +93,7 @@ def latest_web_capture():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", choices=["ssh", "web"])
+    parser.add_argument("source", choices=["ssh", "web", "detect-web"])
     parser.add_argument("captures", nargs="*", type=Path,
                         help="saved captures (defaults to the SSH samples or latest web run)")
     parser.add_argument("--output-dir", type=Path)
@@ -100,15 +101,29 @@ def main():
     parser.add_argument("--generate", action="store_true",
                         help="generate ordinary web traffic before processing the latest run")
     parser.add_argument("--port", type=int, help="local web port for --generate (default: 8080)")
+    parser.add_argument("--input-dir", type=Path, help="normalized batch for detect-web")
+    parser.add_argument("--window-seconds", type=int, help="sign-in correlation window for detect-web (default: 300)")
     args = parser.parse_args()
     if args.generate and (args.source != "web" or args.captures or args.run):
         parser.error("--generate requires web and the latest run, without explicit captures")
-    if args.run and (args.source != "web" or args.captures):
-        parser.error("--run requires web without explicit capture paths")
+    if args.run and (args.source == "ssh" or args.captures or args.input_dir):
+        parser.error("--run requires web or detect-web without explicit inputs")
+    if args.source != "detect-web" and (args.input_dir or args.window_seconds is not None):
+        parser.error("--input-dir and --window-seconds require detect-web")
+    if args.source == "detect-web" and (args.captures or not (args.run or args.input_dir)):
+        parser.error("detect-web requires --run or --input-dir")
     if args.port is not None and not args.generate:
         parser.error("--port requires --generate")
     try:
-        if args.source == "ssh":
+        if args.source == "detect-web":
+            input_dir = args.input_dir or resolve_web_run(args.run) / "normalized"
+            output_dir = args.output_dir or (
+                input_dir.parent / "detection" if args.run else LOCAL_DATA / "web/detection"
+            )
+            window = args.window_seconds if args.window_seconds is not None else 300
+            alerts, report, outputs = run_detection(input_dir, output_dir, window)
+            print(f"Web detection: {report['event_count']} events -> {len(alerts)} review alerts")
+        elif args.source == "ssh":
             captures = args.captures or [SSH_SAMPLE / "raw/baseline.txt",
                                          SSH_SAMPLE / "raw/login-sequence.txt"]
             if args.output_dir:
