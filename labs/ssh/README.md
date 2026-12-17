@@ -60,18 +60,53 @@ python3 labs/ssh/normalize.py labs/ssh/samples/baseline.txt labs/ssh/samples/log
 ```
 
 The normalizer uses only the Python standard library. Each password authentication
-record becomes one event, preserving the full UTC timestamp. IDs and `raw_ref`
-use repository-relative capture paths and original physical line numbers.
-Captures must be inside the repository; output follows input order.
-Expected sample results are in `experiments/cases/ssh-login-sequence/scenario.md`.
+record becomes one event, preserving the full UTC timestamp. Events now have
+opaque `evt_<UUID>` IDs; `raw_ref` retains the repository-relative path and
+physical line number. `raw_sha256` fingerprints the original record without
+its line ending. Captures must be inside the repository.
 
-Look up an event ID in its original capture from the repository root:
+## Process captures in one command
 
 ```sh
-event_id='labs/ssh/samples/login-sequence.txt#L11'
-raw_path=${event_id%#L*}
-raw_line=${event_id##*#L}
-sed -n "${raw_line}p" "$raw_path"
+python3 pipeline.py ssh
 ```
 
-This returns the successful login at `2026-12-04T17:02:51.438521742Z`.
+This reads the two saved captures, normalizes and deduplicates their records,
+runs detection, investigates each alert, and writes these files together:
+
+- `data/samples/ssh-events.jsonl`: normalized events.
+- `data/samples/ssh-alerts.jsonl`: actual detector output, with `alt_<UUID>` IDs.
+- `data/samples/ssh-evidence.json`: event ID → original file/line references and record hash.
+- `data/samples/ssh-investigations.jsonl`: one read-only finding per alert,
+  with a cited timeline, verified counts, limitations, and missing or unverified IDs.
+
+For another capture batch:
+
+```sh
+python3 pipeline.py ssh labs/ssh/samples/login-sequence.txt --output-dir data/runs/ssh-review
+```
+
+Outputs are replaced with the current batch on each run. This command processes
+saved captures; it does not start Docker, generate new authentication traffic,
+watch live logs or create analyst cases.
+
+Event IDs use UUIDv5 derived from the SSH source identity (`ssh-server`) and
+original record hash. Copying or renaming a capture, moving a record to another
+line, or replaying it preserves the ID. Identical records from that source are
+treated as replays; genuinely indistinguishable duplicate records cannot be
+separated without an upstream record ID. Multiple SSH hosts will need their
+own source identity before ingestion is extended beyond this lab.
+
+Alert IDs derive from rule ID/version and the triggering event ID. Separate
+qualifying successes have separate alert IDs; replay keeps the same IDs.
+The rule's five-minute window and threshold are unchanged.
+
+Consumers must treat IDs as opaque. Resolve an alert's `evidence_ids` through
+`ssh-events.jsonl` for event fields and `ssh-evidence.json` for raw locations.
+Verify the raw record hash before using a reference if captures may have been
+replaced. This mapping does not archive captures: preserve referenced raw files.
+
+This replaces the earlier `path#Lnumber` event IDs. Regenerated sample events,
+alerts and the expected-alert fixture use the new IDs. Old saved downstream
+artifacts must be regenerated or migrated before mixing them with this batch.
+Web event IDs still use their existing format; this change covers SSH only.

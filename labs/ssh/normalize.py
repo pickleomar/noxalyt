@@ -1,9 +1,11 @@
 """Normalize timestamped OpenSSH password records without modifying captures."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
+from uuid import NAMESPACE_URL, uuid5
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,8 +25,10 @@ def normalize(paths):
                 match = RECORD.search(line)
                 if match is None:
                     continue
+                # Identity follows the source record, not its filename or position.
+                raw_sha256 = hashlib.sha256(line.rstrip("\r\n").encode("utf-8")).hexdigest()
                 yield {
-                    "event_id": f"{relative}#L{line_number}",
+                    "event_id": f"evt_{uuid5(NAMESPACE_URL, 'noxalyt:ssh:ssh-server:' + raw_sha256)}",
                     "timestamp": match["timestamp"],
                     "host": "ssh-server",
                     "source_ip": match["source_ip"],
@@ -32,6 +36,7 @@ def normalize(paths):
                     "service": "ssh",
                     "outcome": "success" if match["result"] == "Accepted" else "failed",
                     "raw_ref": {"path": relative, "line": line_number},
+                    "raw_sha256": raw_sha256,
                 }
 
 
