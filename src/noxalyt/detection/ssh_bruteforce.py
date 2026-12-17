@@ -82,9 +82,8 @@ def detect(events):
       account, source or host never count towards another.
     * Only failures strictly before the success and no more than five minutes
       older than it are counted.
-    * A success "consumes" the failures before it. A second success shortly
-      after an alert does not raise a duplicate alert from the same failures;
-      it needs five new failures.
+    * Each success is evaluated against the full preceding five-minute
+      window. Earlier successes do not reset the failure count.
     * Events with the same ``event_id`` are counted once, so replaying or
       concatenating the same input still produces one logical alert.
     * The input does not need to be sorted.
@@ -96,38 +95,36 @@ def detect(events):
         validate(event)
         unique.setdefault(event["event_id"], event)
 
-    # Sort chronologically. Input position breaks timestamp ties so the
-    # result is deterministic and follows the capture order.
+    # Process successes before failures at the same timestamp: equal-time
+    # failures are not strictly earlier. Event IDs make ties independent of
+    # input order, including the order of evidence IDs in an alert.
     ordered = sorted(
         (
-            (parse_timestamp(event["timestamp"]), position, event)
-            for position, event in enumerate(unique.values())
+            (parse_timestamp(event["timestamp"]), event)
+            for event in unique.values()
             if event["service"] == "ssh"
         ),
-        key=lambda item: item[:2],
+        key=lambda item: (item[0], item[1]["outcome"] == "failed", item[1]["event_id"]),
     )
 
     # Recent failures per (host, source_ip, username), oldest first.
     recent_failures = defaultdict(deque)
     alerts = []
 
-    for time_ns, _, event in ordered:
+    for time_ns, event in ordered:
         key = (event["host"], event["source_ip"], event["username"])
         failures = recent_failures[key]
+
+        # Expire history on every event, including long failure-only runs.
+        while failures and time_ns - failures[0][0] > WINDOW_NS:
+            failures.popleft()
 
         if event["outcome"] == "failed":
             failures.append((time_ns, event["event_id"]))
             continue
 
-        # Success: drop failures that fall outside the five-minute window.
-        while failures and time_ns - failures[0][0] > WINDOW_NS:
-            failures.popleft()
-
         if len(failures) >= MIN_FAILURES:
             alerts.append(build_alert(event, [event_id for _, event_id in failures]))
-
-        # The success ends this sequence, with or without an alert.
-        failures.clear()
 
     return alerts
 

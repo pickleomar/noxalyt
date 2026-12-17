@@ -116,19 +116,43 @@ class RuleTests(unittest.TestCase):
         events.append(event(5, 300, "success"))  # first failure is 300 s old
         self.assertEqual(len(detect(events)), 1)
 
-    def test_success_does_not_reuse_failures_from_a_previous_alert(self):
+    def test_distinct_successes_each_evaluate_the_full_window(self):
         events = failures_then_success(5)
         events.append(event(6, 6, "success"))
-        self.assertEqual(len(detect(events)), 1)
+        alerts = detect(events)
+        self.assertEqual(len(alerts), 2)
+        self.assertNotEqual(alerts[0]["alert_id"], alerts[1]["alert_id"])
+        self.assertEqual(alerts[0]["evidence_ids"][:-1], alerts[1]["evidence_ids"][:-1])
+        self.assertEqual(detect(events + events), alerts)
 
-    def test_success_without_alert_resets_the_count(self):
-        # Three failures, a success, then three more failures and a success:
-        # never five consecutive failures before a success.
+    def test_success_without_alert_preserves_failures_in_window(self):
+        # Three failures, a success, then two more failures and a success.
         events = [event(n, n, "failed") for n in range(3)]
         events.append(event(3, 3, "success"))
-        events += [event(n, n, "failed") for n in range(4, 7)]
-        events.append(event(7, 7, "success"))
+        events += [event(n, n, "failed") for n in range(4, 6)]
+        events.append(event(6, 6, "success"))
+        alerts = detect(events)
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["evidence_ids"],
+                         [f"synthetic#L{n}" for n in [0, 1, 2, 4, 5, 6]])
+
+    def test_equal_time_failures_do_not_count_until_later_success(self):
+        events = [event(n, 5, "failed") for n in range(5)]
+        events.append(event(5, 5, "success"))
         self.assertEqual(detect(events), [])
+        self.assertEqual(detect(list(reversed(events))), [])
+        events.append(event(6, 6, "success"))
+        alerts = detect(events)
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["evidence_ids"],
+                         [f"synthetic#L{n}" for n in [0, 1, 2, 3, 4, 6]])
+        self.assertEqual(detect(list(reversed(events))), alerts)
+
+    def test_equal_time_failure_does_not_complete_threshold(self):
+        events = [event(n, n, "failed") for n in range(4)]
+        events += [event(4, 5, "failed"), event(5, 5, "success")]
+        self.assertEqual(detect(events), [])
+        self.assertEqual(detect(list(reversed(events))), [])
 
     def test_unsorted_input_gives_the_same_result(self):
         events = failures_then_success(5)
