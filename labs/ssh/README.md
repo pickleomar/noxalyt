@@ -42,10 +42,10 @@ Lab-only password: `ssh-lab-only-42`.
 ## Clean up
 
 ```sh
-docker compose -f labs/ssh/compose.yaml down
+labs/reset.sh ssh
 ```
 
-Generated samples remain available on the host.
+This removes the SSH containers. Saved captures remain available on the host.
 
 ## Normalize existing captures
 

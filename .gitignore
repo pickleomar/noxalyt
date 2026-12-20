@@ -3,6 +3,11 @@ __pycache__/
 *.py[codz]
 *$py.class
 
+
+Context.md
+AGENTS.md
+PROMPTS.md
+
 # C extensions
 *.so
 

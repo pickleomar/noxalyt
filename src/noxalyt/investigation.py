@@ -1,9 +1,14 @@
-"""Build a deterministic SSH finding from an alert and its cited evidence."""
+"""Build deterministic findings from alerts and their cited evidence."""
 
 import hashlib
+import json
 from pathlib import Path
 
-from noxalyt.detection.ssh_bruteforce import MIN_FAILURES, RULE_ID, WINDOW_NS, parse_timestamp
+from noxalyt.detection.ssh_bruteforce import MIN_FAILURES, RULE_ID, WINDOW_NS
+from noxalyt.detection.time import parse_timestamp
+from noxalyt.detection.web import LIMITATION, RULE_ID as WEB_RULE_ID, SessionClientChange
+from noxalyt.detection.web_signals import SessionRiskPolicy, VERSION
+from noxalyt.ingest.web import utc_timestamp
 
 
 def _verified_reference(event, entry, root, captures):
@@ -89,5 +94,111 @@ def investigate_ssh(alert, events_by_id, evidence, evidence_root):
         "evidence_ids": [entry["event_id"] for entry in timeline],
         "missing_evidence_ids": missing,
         "unverified_evidence_ids": unverified,
+        "limitations": limitations,
+    }
+
+
+def investigate_web(alert, events_by_id, evidence, evidence_root):
+    """Recheck the alert against hash-verified raw application and proxy records."""
+    if alert["rule_id"] != WEB_RULE_ID:
+        raise ValueError(f"unsupported investigation rule: {alert['rule_id']}")
+    version = alert["rule_version"]
+    upgraded = version == VERSION
+    if upgraded:
+        if alert.get("adapter") != "market":
+            raise ValueError("raw investigation currently supports the Market adapter")
+        rule = SessionRiskPolicy(alert["window_seconds"], alert["alert_threshold"])
+    elif version == 1:
+        rule = SessionClientChange(alert["window_seconds"])
+    else:
+        raise ValueError("unsupported web rule version")
+    root = Path(evidence_root).resolve()
+    captures = {}
+    primary = {
+        alert["anchor_event_id"]: "login_success",
+        alert["trigger_event_id"]: "session_user_agent_changed",
+    }
+    if upgraded:
+        for event_id in alert["signals"].get("prior_client_change", []):
+            primary[event_id] = "session_user_agent_changed"
+    verified, missing, unverified = {}, [], []
+    for event_id in dict.fromkeys(alert["evidence_ids"]):
+        event = events_by_id.get(event_id)
+        if event is None:
+            missing.append(event_id)
+            continue
+        ref = _verified_reference(event, evidence.get(event_id), root, captures)
+        if ref is None:
+            unverified.append(event_id)
+            continue
+
+        raw = json.loads(captures[(root / ref["path"]).resolve()][ref["line"] - 1])
+        service = raw["service"]
+        expected = primary.get(event_id)
+        if expected:
+            if service != "web-app" or raw.get("event_type") != expected:
+                unverified.append(event_id)
+                continue
+        elif service != "web-nginx":
+            unverified.append(event_id)
+            continue
+
+        verified[event_id] = {
+            **raw, "host": service, "timestamp": utc_timestamp(raw["timestamp"]),
+            "event_id": event_id, "raw_ref": ref,
+            "tenant_id": event.get("tenant_id"), "deployment_id": event.get("deployment_id"),
+            "event_type": "http_access" if service == "web-nginx" else raw["event_type"],
+        }
+
+    request_ids = {verified[event_id].get("request_id") for event_id in primary if event_id in verified}
+    request_ids.discard(None)
+    request_ids.discard("")
+    for event_id, record in list(verified.items()):
+        if event_id not in primary and record.get("request_id") not in request_ids:
+            unverified.append(event_id)
+            del verified[event_id]
+
+    candidates = (rule.evaluate(verified.values())[0] if upgraded else rule.detect(verified.values()))
+    matched = next((
+        candidate for candidate in candidates
+        if (not upgraded or candidate["disposition"] == "alert")
+        and all(candidate[key] == alert[key] for key in
+                ("alert_id", "anchor_event_id", "trigger_event_id", "triggered_at", "username", "host"))
+    ), None)
+    timeline = [
+        {
+            "event_id": record["event_id"], "timestamp": record["timestamp"],
+            "event_type": record["event_type"], "raw_ref": record["raw_ref"],
+            "outcome": (f"HTTP {record.get('status', 'unknown')}" if record["service"] == "web-nginx"
+                        else record.get("outcome", "changed")),
+        }
+        for record in verified.values()
+    ]
+    timeline.sort(key=lambda row: (parse_timestamp(row["timestamp"]), row["event_id"]))
+    limitations = [LIMITATION]
+    if missing or unverified:
+        limitations.append("Some cited records were missing or could not be verified.")
+    if not matched or not matched["source_ip"]:
+        limitations.append("The triggering request's proxy source could not be verified.")
+    if matched:
+        milliseconds = matched["elapsed_ns"] / 1_000_000
+        finding = (f"Verified a browser sign-in for {matched['username']} and a user-agent fingerprint "
+                   f"change on the same authenticated session {milliseconds:g} ms later.")
+        if upgraded:
+            context = {"network_change": "a source network change",
+                       "prior_client_change": "an earlier fingerprint change"}
+            verified_context = [label for name, label in context.items() if name in matched["signals"]]
+            finding += f" Also verified {' and '.join(verified_context)}."
+    elif upgraded:
+        finding = "The verified records do not meet the alert's evidence threshold."
+    else:
+        finding = "The available raw evidence does not verify the sign-in and subsequent fingerprint change together."
+
+    return {
+        "alert_id": alert["alert_id"], "rule_id": alert["rule_id"],
+        "status": "confirmed" if matched else "insufficient_evidence",
+        "finding": finding, "timeline": timeline,
+        "evidence_ids": [entry["event_id"] for entry in timeline],
+        "missing_evidence_ids": missing, "unverified_evidence_ids": unverified,
         "limitations": limitations,
     }

@@ -97,3 +97,53 @@ class AnalystApiTests(unittest.TestCase):
         restarted = self.new_client()
         self.assertEqual(restarted.get("/api/alerts").status_code, 503)
         self.assertEqual(restarted.get("/api/cases").json()["total"], 1)
+
+    def test_observations_are_visible_without_becoming_alerts_or_cases(self):
+        event_id = self.event_id
+        observation = {
+            **self.alert, "alert_id": "below-threshold", "summary": "A signal worth retaining.",
+            "limitation": "The signal alone does not establish compromise.",
+            "risk_score": 1, "alert_threshold": 4, "signals": {"example": [event_id]},
+            "disposition": "observation",
+        }
+        (self.data / "ssh-alerts.jsonl").write_text("")
+        (self.data / "ssh-investigations.jsonl").write_text("")
+        (self.data / "ssh-observations.jsonl").write_text(json.dumps(observation) + "\n")
+        client = self.new_client()
+        self.assertEqual(client.get("/api/alerts").json()["total"], 0)
+        self.assertEqual(client.get("/api/observations").json(), {"items": [observation], "total": 1})
+        endpoint = "/api/observations/below-threshold"
+        self.assertEqual(client.get(endpoint).json()["alert"], observation)
+        self.assertEqual(client.get(f"{endpoint}/evidence/{event_id}").json()["raw_ref"]["line"], 11)
+        self.assertEqual(client.get(f"{endpoint}/evidence/unrelated").status_code, 404)
+        self.assertEqual(client.post("/api/alerts/below-threshold/case").status_code, 404)
+        self.assertEqual(client.get("/api/cases").json()["total"], 0)
+
+    def test_shadow_published_batch_refreshes_without_opening_cases(self):
+        shadow = self.root / "shadow"
+        batches = shadow / "batches"
+        batches.mkdir(parents=True)
+        client = TestClient(create_app(self.data, self.db, self.root, shadow_dir=shadow))
+        self.addCleanup(client.close)
+        self.assertEqual(client.get("/api/status").json()["state"], "waiting")
+        self.assertEqual(client.get("/api/alerts").json()["total"], 0)
+        first = batches / "shadow-first"
+        shutil.copytree(self.data, first)
+        (first / "shadow-status.json").write_text(json.dumps({"mode": "shadow", "batch": first.name}))
+        marker = shadow / ".latest-batch"
+        marker.write_text(first.name)
+        self.assertEqual(client.get("/api/alerts").json()["total"], 1)
+        self.assertEqual(client.post(self.route + "/case").status_code, 409)
+        self.assertEqual(client.get(f"{self.route}/evidence/{self.event_id}").status_code, 200)
+        second = batches / "shadow-second"
+        shutil.copytree(first, second)
+        (second / "ssh-alerts.jsonl").write_text("")
+        (second / "ssh-investigations.jsonl").write_text("")
+        (second / "shadow-status.json").write_text(json.dumps({"mode": "shadow", "batch": second.name}))
+        marker.write_text(second.name)
+        self.assertEqual(client.get("/api/alerts").json()["total"], 0)
+        self.assertEqual(client.get("/api/status").json()["batch"], second.name)
+        marker.write_text("shadow-incomplete")
+        self.assertEqual(client.get("/api/status").json()["state"], "stale")
+        self.assertEqual(client.get("/api/status").json()["batch"], second.name)
+        self.assertEqual(client.get("/api/cases").json()["total"], 0)

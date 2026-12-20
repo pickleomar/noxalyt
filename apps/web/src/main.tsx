@@ -5,24 +5,40 @@ import './styles.css';
 type Alert = {
   alert_id: string; rule_id: string; username: string; host: string;
   source_ip: string; triggered_at: string; evidence_ids: string[];
+  summary?: string; limitation?: string; risk_score?: number; alert_threshold?: number;
+  anchor_event_id?: string; trigger_event_id?: string;
 };
 type Finding = {
   status: string; finding: string; limitations: string[];
-  timeline: { event_id: string; timestamp: string; outcome: string }[];
+  timeline: { event_id: string; timestamp: string; outcome: string; event_type?: string }[];
   missing_evidence_ids: string[]; unverified_evidence_ids: string[];
 };
 type Case = { case_id: string; created_at: string; alert: Alert };
 type Detail = { alert: Alert; case_id: string | null; investigation: Finding | null; created_at?: string };
 type Evidence = { record: string; raw_ref: { path: string; line: number } };
 type Page = { items: (Alert | Case)[]; total: number };
+type FeedStatus = { mode: 'saved' | 'shadow'; state: string; evaluated_at?: string;
+  events?: number; alerts?: number; observations?: number };
 type Result<T> = { data?: T; error?: string };
 
-const title = (rule: string) => rule === 'ssh-success-after-failures'
-  ? 'SSH success after failures' : rule.replaceAll('-', ' ');
+const titles: Record<string, string> = {
+  'ssh-success-after-failures': 'SSH success after failures',
+  'web-authenticated-session-client-change': 'Web session client change',
+};
+const title = (rule: string) => titles[rule] ?? rule.replaceAll('-', ' ');
+const timelineLabel = (row: Finding['timeline'][number]) => {
+  if (row.event_type === 'http_access') return `Proxy request · ${row.outcome}`;
+  if (row.event_type === 'session_user_agent_changed') return 'User-agent fingerprint changed';
+  if (row.event_type === 'login_success') return 'Successful sign-in';
+  return row.outcome === 'success' ? 'Successful login' : 'Failed login';
+};
 const stamp = (timestamp: string) => timestamp.replace('T', ' ').replace(/\+00:00$/, 'Z');
 const shortTime = (timestamp: string) => stamp(timestamp).slice(11, 19);
 const segment = encodeURIComponent;
 const PAGE_SIZE = 25;
+const queueNames: Record<string, string> = {
+  alerts: 'Alerts', observations: 'Observations', cases: 'Cases',
+};
 
 async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch('/api' + path, options);
@@ -33,17 +49,28 @@ async function api<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function useResource<T>(url: string | null): Result<T> {
+function useResource<T>(url: string | null, refresh = 0): Result<T> {
   const [value, setValue] = useState<Result<T> & { url: string | null }>({ url: null });
   useEffect(() => {
     if (!url) return;
     const controller = new AbortController();
-    api<T>(url, { signal: controller.signal }).then(
-      data => { if (!controller.signal.aborted) setValue({ url, data }); },
-      error => { if (!controller.signal.aborted) setValue({ url, error: error.message }); },
-    );
-    return () => controller.abort();
-  }, [url]);
+    let timer: number | undefined;
+    async function update() {
+      try {
+        const data = await api<T>(url!, { signal: controller.signal });
+        if (!controller.signal.aborted) setValue({ url, data });
+      } catch (error) {
+        if (!controller.signal.aborted) setValue({ url, error: (error as Error).message });
+      } finally {
+        if (refresh && !controller.signal.aborted) timer = window.setTimeout(update, refresh);
+      }
+    }
+    void update();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [url, refresh]);
   return url && value.url === url ? value : {};
 }
 
@@ -89,12 +116,16 @@ function EvidenceDrawer({ url, eventId, close }: { url: string; eventId: string;
   </aside>;
 }
 
-function Review({ detail, kind, itemId }: { detail: Detail; kind: string; itemId: string }) {
+function Review({ detail, kind, itemId, shadow }: {
+  detail: Detail; kind: string; itemId: string; shadow: boolean;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState('');
   const trigger = useRef<HTMLButtonElement | null>(null);
   const { alert, investigation } = detail;
+  const observation = kind === 'observations';
+  const reviewLabel = kind === 'cases' ? 'Case review' : observation ? 'Observation' : 'Alert review';
   const shown = new Set(investigation?.timeline.map(row => row.event_id));
   const remaining = alert.evidence_ids.filter(id => !shown.has(id));
   function close() {
@@ -118,46 +149,59 @@ function Review({ detail, kind, itemId }: { detail: Detail; kind: string; itemId
     }}>{label} <span aria-hidden="true">↗</span></button>;
   }
   return <div className={selected ? 'review-grid with-evidence' : 'review-grid'}>
-    <section className="review" aria-label={kind === 'cases' ? 'Case review' : 'Alert review'}>
+    <section className="review" aria-label={reviewLabel}>
       <header className="review-header">
         <div>
-          <p className="eyebrow">{kind === 'cases' ? 'Case review' : 'Alert review'}</p>
+          <p className="eyebrow">{reviewLabel}</p>
           <h1>{title(alert.rule_id)}</h1>
         </div>
-        {kind === 'alerts' && (detail.case_id
+        {kind === 'alerts' && shadow && <span className="pill">Shadow alert</span>}
+        {kind === 'alerts' && !shadow && (detail.case_id
           ? <Link className="primary" to={`/cases/${segment(detail.case_id)}`}>View case</Link>
           : <button className="primary" onClick={open} disabled={opening}>{opening ? 'Opening…' : 'Open case'}</button>)}
         {kind === 'cases' && <span className="pill verified">Saved case</span>}
+        {observation && <span className="pill">Below alert threshold</span>}
       </header>
       {error && <Notice error>{error}</Notice>}
       <dl className="metadata">
         <div><dt>Account</dt><dd>{alert.username}</dd></div>
         <div><dt>Host</dt><dd>{alert.host}</dd></div>
-        <div><dt>Source IP</dt><dd>{alert.source_ip}</dd></div>
+        <div><dt>Source IP</dt><dd>{alert.source_ip || "Unavailable"}</dd></div>
         <div><dt>Triggered (UTC)</dt><dd>{stamp(alert.triggered_at)}</dd></div>
       </dl>
       {detail.created_at && <p className="case-id mono">Case {detail.case_id} · Opened {stamp(detail.created_at)}</p>}
       <section className="panel">
         <div className="panel-heading">
-          <h2>Finding</h2>
+          <h2>{observation ? "Detected signal" : "Finding"}</h2>
           {investigation && <span className={`pill ${investigation.status === 'confirmed' ? 'verified' : 'attention'}`}>
             {investigation.status === 'confirmed' ? 'Rule confirmed' : 'Insufficient evidence'}
           </span>}
         </div>
-        {investigation ? <p>{investigation.finding}</p> : <Notice>No saved finding is available for this alert.</Notice>}
+        {observation ? <>
+          <p>{alert.summary}</p>
+          <p>Evidence score {alert.risk_score} · Alert threshold {alert.alert_threshold}</p>
+          {alert.limitation && <p>{alert.limitation}</p>}
+        </> : investigation ? <p>{investigation.finding}</p>
+          : <Notice>No saved finding is available for this alert.</Notice>}
       </section>
       <section className="panel">
-        <div className="panel-heading"><h2>Evidence timeline</h2>
-          <span className="quiet">{investigation?.timeline.length ?? 0} verified records</span>
+        <div className="panel-heading"><h2>{observation ? 'Cited evidence' : 'Evidence timeline'}</h2>
+          <span className="quiet">{observation ? `${alert.evidence_ids.length} cited records`
+            : `${investigation?.timeline.length ?? 0} verified records`}</span>
         </div>
-        {investigation?.timeline.length ? <ol className="timeline">
+        {observation ? <ul className="observation-evidence">
+          {alert.evidence_ids.map((id, i) => <li key={id}>
+            {citation(id, id === alert.anchor_event_id ? 'Sign-in record' :
+              id === alert.trigger_event_id ? 'Fingerprint change record' : `Related record ${i + 1}`)}
+          </li>)}
+        </ul> : investigation?.timeline.length ? <ol className="timeline">
           {investigation.timeline.map(row => <li key={row.event_id}>
             <time dateTime={row.timestamp} title={stamp(row.timestamp)}>{shortTime(row.timestamp)} UTC</time>
             <span className={`dot ${row.outcome === 'success' ? 'success' : ''}`} aria-hidden="true" />
-            {citation(row.event_id, row.outcome === 'success' ? 'Successful login' : 'Failed login')}
+            {citation(row.event_id, timelineLabel(row))}
           </li>)}
         </ol> : <Notice>No verified records are available.</Notice>}
-        {remaining.length > 0 && <div className="gaps"><h3>Other cited records</h3><ul>
+        {!observation && remaining.length > 0 && <div className="gaps"><h3>Other cited records</h3><ul>
           {remaining.map(id => <li key={id}>
             {citation(id, id)}
             <span className="pill attention">{investigation?.missing_evidence_ids.includes(id) ? 'Missing event' :
@@ -174,11 +218,11 @@ function Review({ detail, kind, itemId }: { detail: Detail; kind: string; itemId
   </div>;
 }
 
-function Queue({ kind, itemId }: { kind: string; itemId: string }) {
+function Queue({ kind, itemId, refresh }: { kind: string; itemId: string; refresh: number }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const result = useResource<Page>(`/${kind}?offset=${page * PAGE_SIZE}&limit=${PAGE_SIZE}${kind === 'alerts' ? '&q=' + segment(query) : ''}`);
-  const name = kind === 'alerts' ? 'Alerts' : 'Cases';
+  const result = useResource<Page>(`/${kind}?offset=${page * PAGE_SIZE}&limit=${PAGE_SIZE}${kind === 'alerts' ? '&q=' + segment(query) : ''}`, refresh);
+  const name = queueNames[kind];
   return <aside className="queue" aria-label={name}>
     <div className="queue-heading"><h2>{name}</h2>
       {result.data && <span className="count" aria-label={`${result.data.total} results`}>{result.data.total}</span>}
@@ -189,7 +233,8 @@ function Queue({ kind, itemId }: { kind: string; itemId: string }) {
     </label>}
     {result.error ? <Notice error>{result.error}</Notice> : !result.data ? <Notice>Loading {kind}…</Notice> :
       result.data.items.length === 0 ? <Notice>{query ? 'No matching alerts.' :
-        kind === 'alerts' ? 'No alerts in this capture.' : 'No saved cases yet.'}</Notice> :
+        kind === 'alerts' ? 'No alerts in this capture.' :
+        kind === 'observations' ? 'No observations in this capture.' : 'No saved cases yet.'}</Notice> :
       <ul className="queue-list">{result.data.items.map(item => {
         const alert = 'case_id' in item ? item.alert : item;
         const id = 'case_id' in item ? item.case_id : alert.alert_id;
@@ -215,25 +260,42 @@ function App() {
     return () => window.removeEventListener('popstate', sync);
   }, []);
   const [, base, itemId] = path.split('/');
-  const kind = base === 'cases' ? 'cases' : 'alerts';
-  const detail = useResource<Detail>(itemId ? `/${kind}/${itemId}` : null);
+  const kind = base === 'cases' || base === 'observations' ? base : 'alerts';
+  const status = useResource<FeedStatus>('/status', 4000);
+  const shadow = status.data?.mode === 'shadow';
+  const refresh = shadow && kind !== 'cases' ? 3000 : 0;
+  const detail = useResource<Detail>(itemId ? `/${kind}/${itemId}` : null, refresh);
   return <>
     <a className="skip" href="#review">Skip to review</a>
     <header className="topbar">
       <Link to="/alerts" className="brand"><span className="brand-mark" aria-hidden="true">N</span> Noxalyt</Link>
       <nav aria-label="Analyst navigation">
         <Link to="/alerts" current={kind === 'alerts' ? 'page' : undefined}>Alerts</Link>
+        <Link to="/observations" current={kind === 'observations' ? 'page' : undefined}>Observations</Link>
         <Link to="/cases" current={kind === 'cases' ? 'page' : undefined}>Cases</Link>
       </nav>
       <span className="console-label">Analyst console</span>
     </header>
+    {shadow && <div className="shadow-status">
+      <strong>Shadow mode</strong>
+      {status.data?.state === 'ready' && <span>
+        {status.data.events} events · {status.data.alerts} shadow alerts · {status.data.observations} observations
+        {status.data.evaluated_at && ` · Evaluated ${shortTime(status.data.evaluated_at)} UTC`}
+      </span>}
+      {status.data?.state === 'waiting' && <span>Waiting for the first evaluation.</span>}
+      {status.data?.state === 'stale' && <span>Showing the last readable evaluation.</span>}
+      {status.data?.state === 'error' && <span>The shadow batch could not be read.</span>}
+    </div>}
     <div className="workspace">
-      <Queue kind={kind} itemId={itemId} key={kind} />
+      <Queue kind={kind} itemId={itemId} refresh={refresh} key={kind} />
       <main id="review" tabIndex={-1}>
-        {!itemId ? <div className="empty"><h1>{kind === 'alerts' ? 'Alert review' : 'Saved cases'}</h1>
-          <p>{kind === 'alerts' ? 'Select an alert to review its finding and evidence.' : 'Select a case to reopen the saved investigation.'}</p>
+        {!itemId ? <div className="empty"><h1>{kind === 'alerts' ? 'Alert review' : kind === 'observations' ? 'Observations' : 'Saved cases'}</h1>
+          <p>{kind === 'alerts' ? 'Select an alert to review its finding and evidence.'
+            : kind === 'observations' ? 'Select an observation to inspect the signal and its cited records.'
+              : 'Select a case to reopen the saved investigation.'}</p>
+          {kind === 'alerts' && <p><Link to="/observations" className="text-link">View observations</Link> for signals below the alert threshold.</p>}
         </div> : detail.error ? <Notice error>{detail.error}</Notice> : detail.data
-          ? <Review detail={detail.data} itemId={itemId} kind={kind} key={path} />
+          ? <Review detail={detail.data} itemId={itemId} kind={kind} shadow={Boolean(shadow)} key={path} />
           : <Notice>Loading review…</Notice>}
       </main>
     </div>

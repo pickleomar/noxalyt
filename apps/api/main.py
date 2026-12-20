@@ -1,12 +1,14 @@
-"""Local analyst API for saved SSH alerts and investigations."""
+"""Local analyst API for saved SSH and web reviews."""
 
 import hashlib
+import logging
 import json
 import os
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query, Response
@@ -34,13 +36,26 @@ def _index(path, key, required):
     return records
 
 
-def load_batch(directory):
-    alerts = _index(directory / "ssh-alerts.jsonl", "alert_id",
-                    {"rule_id", "triggered_at", "username", "host", "source_ip", "evidence_ids"})
-    findings = _index(directory / "ssh-investigations.jsonl", "alert_id",
+def _load_source(directory, source):
+    required = {"rule_id", "triggered_at", "username", "host", "source_ip", "evidence_ids"}
+    alerts = _index(directory / f"{source}-alerts.jsonl", "alert_id", required)
+    observations_path = directory / f"{source}-observations.jsonl"
+    observations = _index(observations_path, "alert_id", required | {
+        "summary", "limitation", "risk_score", "alert_threshold", "signals", "disposition",
+    }) if observations_path.is_file() else {}
+    if alerts.keys() & observations.keys():
+        raise ValueError("duplicate identity across alerts and observations")
+    for row in observations.values():
+        if (row["disposition"] != "observation" or type(row["risk_score"]) is not int
+                or type(row["alert_threshold"]) is not int
+                or not 0 <= row["risk_score"] < row["alert_threshold"]
+                or not isinstance(row["signals"], dict)
+                or not all(isinstance(row[field], str) for field in ("summary", "limitation"))):
+            raise ValueError("invalid observation")
+    findings = _index(directory / f"{source}-investigations.jsonl", "alert_id",
                       {"finding", "timeline", "limitations", "status", "evidence_ids",
                        "missing_evidence_ids", "unverified_evidence_ids"})
-    evidence = json.loads((directory / "ssh-evidence.json").read_text(encoding="utf-8"))
+    evidence = json.loads((directory / f"{source}-evidence.json").read_text(encoding="utf-8"))
     if not isinstance(evidence, dict):
         raise ValueError("evidence index must be an object")
     for entry in evidence.values():
@@ -51,7 +66,7 @@ def load_batch(directory):
             if (not isinstance(ref, dict) or not isinstance(ref.get("path"), str)
                     or type(ref.get("line")) is not int or ref["line"] < 1):
                 raise ValueError("invalid evidence reference")
-    for alert in alerts.values():
+    for alert in [*alerts.values(), *observations.values()]:
         refs = alert["evidence_ids"]
         if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
             raise ValueError("invalid alert evidence IDs")
@@ -72,7 +87,71 @@ def load_batch(directory):
                     not all(isinstance(item.get(key), str) for key in ("event_id", "timestamp", "outcome"))
                     or item["event_id"] not in alerts[alert_id]["evidence_ids"]):
                 raise ValueError("invalid investigation timeline")
-    return alerts, findings, evidence
+    return alerts, findings, evidence, observations
+
+
+def load_batch(directory):
+    sources = [source for source in ("ssh", "web")
+               if (directory / f"{source}-alerts.jsonl").is_file()]
+    if not sources:
+        raise ValueError("no SSH or web review bundle found")
+    alerts, findings, evidence, observations = {}, {}, {}, {}
+    for source in sources:
+        for merged, batch in zip((alerts, findings, evidence, observations), _load_source(directory, source)):
+            if merged.keys() & batch.keys():
+                raise ValueError("duplicate identity across review bundles")
+            merged.update(batch)
+    return alerts, findings, evidence, observations
+
+
+class ReviewFeed:
+    """Read an immutable, atomically selected shadow batch or a saved review."""
+
+    def __init__(self, data_dir, shadow_dir):
+        self.data_dir = data_dir
+        self.shadow_dir = shadow_dir
+        self.lock = Lock()
+        self.batch_name = None
+        self.data = ({}, {}, {}, {})
+        self.status = {"mode": "shadow" if shadow_dir else "saved",
+                       "state": "waiting" if shadow_dir else "ready"}
+        if not shadow_dir:
+            try:
+                self.data = load_batch(data_dir)
+            except (OSError, ValueError):
+                logging.getLogger(__name__).exception("Could not load analyst batch")
+                self.status = {"mode": "saved", "state": "error"}
+
+    def current(self):
+        with self.lock:
+            if self.shadow_dir:
+                self._refresh()
+            return self.data, self.status
+
+    def _refresh(self):
+        marker = self.shadow_dir / ".latest-batch"
+        try:
+            name = marker.read_text(encoding="utf-8").strip()
+            batches = (self.shadow_dir / "batches").resolve()
+            batch = (batches / name).resolve()
+            if batch.parent != batches or batch.name != name or not name.startswith("shadow-"):
+                raise ValueError("invalid shadow batch pointer")
+            if name != self.batch_name:
+                status = json.loads((batch / "shadow-status.json").read_text(encoding="utf-8"))
+                if not isinstance(status, dict) or status.get("mode") != "shadow" or status.get("batch") != name:
+                    raise ValueError("invalid shadow batch status")
+                data = load_batch(batch)
+                self.data, self.status = data, {**status, "state": "ready"}
+                self.batch_name = name
+            elif self.status["state"] == "stale":
+                self.status = {**self.status, "state": "ready"}
+        except (OSError, ValueError, RuntimeError):
+            if not self.batch_name and not marker.exists():
+                self.status = {"mode": "shadow", "state": "waiting"}
+            elif self.batch_name:
+                self.status = {**self.status, "state": "stale"}
+            else:
+                self.status = {"mode": "shadow", "state": "error"}
 
 
 def _read_record(entry, root):
@@ -93,21 +172,22 @@ def _read_record(entry, root):
     raise HTTPException(409, "Original record is missing or has changed.")
 
 
-def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None):
+def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None):
     data_dir = Path(data_dir or os.environ.get("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized"))
+    configured_shadow = shadow_dir or os.environ.get("NOXALYT_SHADOW_DIR")
+    shadow_dir = Path(configured_shadow).resolve() if configured_shadow else None
     database = Path(database or os.environ.get("NOXALYT_CASE_DB", ROOT / "data/local/cases.sqlite3"))
     evidence_root = Path(evidence_root or os.environ.get("NOXALYT_EVIDENCE_ROOT", ROOT)).resolve()
     web_dir = Path(web_dir or ROOT / "apps/web/dist")
     app = FastAPI(title="Noxalyt Analyst Console")
 
-    try:
-        alerts, findings, evidence = load_batch(data_dir)
-        batch_error = False
-    except (OSError, ValueError) as exc:
-        import logging
-        logging.getLogger(__name__).error("Could not load analyst batch: %s", exc)
-        alerts, findings, evidence = {}, {}, {}
-        batch_error = True
+    feed = ReviewFeed(data_dir, shadow_dir)
+
+    def current_batch():
+        data, status = feed.current()
+        if status["state"] == "error":
+            raise HTTPException(503, "The review batch could not be loaded. Check the server logs.")
+        return data
 
     database.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(database)) as db, db:
@@ -119,12 +199,10 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None):
         )""")
         db.execute("CREATE INDEX IF NOT EXISTS cases_created ON cases(created_at DESC, case_id)")
 
-    def get_alert(alert_id):
-        if batch_error:
-            raise HTTPException(503, "The alert batch could not be loaded. Check the server logs.")
-        if alert_id not in alerts:
-            raise HTTPException(404, "Alert not found.")
-        return alerts[alert_id]
+    def lookup(records, item_id, label):
+        if item_id not in records:
+            raise HTTPException(404, f"{label} not found.")
+        return records[item_id]
 
     def case_record(row):
         if row is None:
@@ -143,32 +221,57 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None):
             raise HTTPException(404, "This record is not cited here.")
         return {"event_id": event_id, **_read_record(mapping.get(event_id, {}), evidence_root)}
 
-    ordered = sorted(alerts.values(), key=lambda a: (a["triggered_at"], a["alert_id"]), reverse=True)
+    def ordered(records):
+        return sorted(records.values(), key=lambda row: (row["triggered_at"], row["alert_id"]), reverse=True)
+
+    @app.get("/api/status")
+    def feed_status():
+        _, status = feed.current()
+        return status
 
     @app.get("/api/alerts")
     def list_alerts(q: str = Query("", max_length=128), offset: int = Query(0, ge=0),
                     limit: int = Query(25, ge=1, le=100)):
-        if batch_error:
-            raise HTTPException(503, "The alert batch could not be loaded. Check the server logs.")
+        alerts, _, _, _ = current_batch()
         needle = q.strip().casefold()
-        matches = [a for a in ordered if any(needle in a[key].casefold()
-                                            for key in ("username", "host", "source_ip"))]
+        matches = [a for a in ordered(alerts) if any(needle in a[key].casefold()
+                                                    for key in ("username", "host", "source_ip"))]
         return {"items": matches[offset:offset + limit], "total": len(matches)}
+
+    @app.get("/api/observations")
+    def list_observations(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100)):
+        _, _, _, observations = current_batch()
+        return {"items": ordered(observations)[offset:offset + limit], "total": len(observations)}
+
+    @app.get("/api/observations/{item_id}")
+    def observation_detail(item_id: str):
+        _, _, _, observations = current_batch()
+        return {"alert": lookup(observations, item_id, "Observation"), "investigation": None, "case_id": None}
+
+    @app.get("/api/observations/{item_id}/evidence/{event_id}")
+    def observation_evidence(item_id: str, event_id: str):
+        _, _, evidence, observations = current_batch()
+        return evidence_response(event_id, lookup(observations, item_id, "Observation"), evidence)
 
     @app.get("/api/alerts/{alert_id}")
     def alert_detail(alert_id: str):
-        alert = get_alert(alert_id)
+        alerts, findings, _, _ = current_batch()
+        alert = lookup(alerts, alert_id, "Alert")
         with closing(sqlite3.connect(database)) as db:
             row = db.execute("SELECT case_id FROM cases WHERE alert_id = ?", (alert_id,)).fetchone()
         return {"alert": alert, "investigation": findings.get(alert_id), "case_id": row[0] if row else None}
 
     @app.get("/api/alerts/{alert_id}/evidence/{event_id}")
     def alert_evidence(alert_id: str, event_id: str):
-        return evidence_response(event_id, get_alert(alert_id), evidence)
+        alerts, _, evidence, _ = current_batch()
+        return evidence_response(event_id, lookup(alerts, alert_id, "Alert"), evidence)
 
     @app.post("/api/alerts/{alert_id}/case")
     def open_case(alert_id: str, response: Response):
-        alert = get_alert(alert_id)
+        if shadow_dir:
+            raise HTTPException(409, "Shadow alerts are read-only.")
+        alerts, findings, evidence, _ = current_batch()
+        alert = lookup(alerts, alert_id, "Alert")
         snapshot = {
             "alert": alert,
             "investigation": findings.get(alert_id),
@@ -216,8 +319,10 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None):
 
         @app.get("/", include_in_schema=False)
         @app.get("/alerts", include_in_schema=False)
+        @app.get("/observations", include_in_schema=False)
         @app.get("/cases", include_in_schema=False)
         @app.get("/alerts/{item_id}", include_in_schema=False)
+        @app.get("/observations/{item_id}", include_in_schema=False)
         @app.get("/cases/{item_id}", include_in_schema=False)
         def console(item_id: str | None = None):
             return FileResponse(web_dir / "index.html")
