@@ -2,23 +2,19 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
+import time
 
 from noxalyt.ingest.ssh import normalize
 from noxalyt.ingest.web_capture import generate, verify_capture
+from noxalyt.ingest.web_live import WebJournal
 from noxalyt.ingest.web import normalize as normalize_web
 from noxalyt.detection.ssh_bruteforce import detect
 from noxalyt.detection.web_batch import run_detection
 from noxalyt.investigation import investigate_ssh
-from noxalyt.paths import LOCAL_DATA, ROOT, SSH_SAMPLE
-
-
-def check_outputs(captures, outputs):
-    destinations = {path.resolve() for path in outputs.values()}
-    if len(destinations) != len(outputs):
-        raise ValueError("output files must have distinct destinations")
-    if {path.resolve() for path in captures} & destinations:
-        raise ValueError("outputs must not overwrite raw captures")
+from noxalyt.paths import LOCAL_DATA, ROOT, SSH_SAMPLE, check_outputs
+from noxalyt.review import build_web_review
 
 
 def index_events(records):
@@ -91,9 +87,47 @@ def latest_web_capture():
     return run.name, run
 
 
+def run_live_web(args):
+    run_id = resolve_web_run(args.run)
+    journal = WebJournal(run_id, args.tenant, args.deployment)
+    if args.source == "snapshot-web":
+        path, manifest = journal.snapshot()
+        print(f"Published {manifest['events']} scoped events: {path}")
+        return
+    if args.source == "shadow-web":
+        from noxalyt.shadow import ShadowWorker
+
+        worker = ShadowWorker(journal)
+        print(f"Watching {journal.database}; shadow feed: {worker.directory}", flush=True)
+        try:
+            while True:
+                report = worker.publish_if_changed()
+                if report:
+                    print(json.dumps(report), flush=True)
+                if args.once:
+                    return
+                time.sleep(args.poll_seconds)
+        except KeyboardInterrupt:
+            print("Shadow detector stopped.")
+        return
+    print(f"Following {journal.source} into {journal.directory}", flush=True)
+    try:
+        while True:
+            counts = journal.poll()
+            if counts or args.once:
+                print(json.dumps(counts), flush=True)
+            if counts.get("oversized"):
+                raise ValueError(counts["oversized"])
+            if args.once:
+                return
+            time.sleep(args.poll_seconds)
+    except KeyboardInterrupt:
+        print("Collector stopped. Committed positions were saved.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", choices=["ssh", "web", "detect-web"])
+    parser.add_argument("source", choices=["ssh", "web", "detect-web", "investigate-web", "live-web", "snapshot-web", "shadow-web"])
     parser.add_argument("captures", nargs="*", type=Path,
                         help="saved captures (defaults to the SSH samples or latest web run)")
     parser.add_argument("--output-dir", type=Path)
@@ -103,26 +137,60 @@ def main():
     parser.add_argument("--port", type=int, help="local web port for --generate (default: 8080)")
     parser.add_argument("--input-dir", type=Path, help="normalized batch for detect-web")
     parser.add_argument("--window-seconds", type=int, help="sign-in correlation window for detect-web (default: 300)")
+    parser.add_argument("--detection-dir", type=Path, help="specific detection output to investigate")
+    parser.add_argument("--adapter", choices=["market", "canonical"], help="normalized source adapter for detect-web")
+    parser.add_argument("--alert-threshold", type=int, help="minimum evidence score for detect-web (default: 4)")
+    parser.add_argument("--tenant", help="local tenant label for a live web journal")
+    parser.add_argument("--deployment", help="deployment label for a live web journal")
+    parser.add_argument("--once", action="store_true", help="run one live collection or shadow detection iteration")
+    parser.add_argument("--poll-seconds", type=float, help="poll interval in seconds (collector defaults to 1, shadow to 5)")
     args = parser.parse_args()
+    live = args.source in {"live-web", "snapshot-web", "shadow-web"}
+    if live and (not (args.run and args.tenant and args.deployment) or args.output_dir or args.captures):
+        parser.error("live-web, snapshot-web and shadow-web require --run, --tenant and --deployment without other paths")
+    if not live and (args.tenant is not None or args.deployment is not None):
+        parser.error("--tenant and --deployment require live-web, snapshot-web or shadow-web")
+    if args.source not in {"live-web", "shadow-web"} and (args.once or args.poll_seconds is not None):
+        parser.error("--once and --poll-seconds require live-web or shadow-web")
+    if args.poll_seconds is not None and (not math.isfinite(args.poll_seconds) or args.poll_seconds <= 0):
+        parser.error("--poll-seconds must be finite and positive")
+    if args.poll_seconds is None:
+        args.poll_seconds = 5 if args.source == "shadow-web" else 1
     if args.generate and (args.source != "web" or args.captures or args.run):
         parser.error("--generate requires web and the latest run, without explicit captures")
     if args.run and (args.source == "ssh" or args.captures or args.input_dir):
-        parser.error("--run requires web or detect-web without explicit inputs")
-    if args.source != "detect-web" and (args.input_dir or args.window_seconds is not None):
-        parser.error("--input-dir and --window-seconds require detect-web")
+        parser.error("--run requires a web stage without explicit inputs")
+    if args.source != "detect-web" and (args.input_dir or args.window_seconds is not None or args.adapter or args.alert_threshold is not None):
+        parser.error("detection input and rule options require detect-web")
     if args.source == "detect-web" and (args.captures or not (args.run or args.input_dir)):
         parser.error("detect-web requires --run or --input-dir")
     if args.port is not None and not args.generate:
         parser.error("--port requires --generate")
+    if args.detection_dir and args.source != "investigate-web":
+        parser.error("--detection-dir requires investigate-web")
+    if args.source == "investigate-web" and not args.run:
+        parser.error("investigate-web requires --run")
     try:
-        if args.source == "detect-web":
+        if live:
+            run_live_web(args)
+            return
+        if args.source == "investigate-web":
+            run_dir = resolve_web_run(args.run)
+            findings, outputs = build_web_review(
+                run_dir / "normalized", args.detection_dir or run_dir / "detection",
+                args.output_dir or run_dir / "review")
+            confirmed = sum(finding["status"] == "confirmed" for finding in findings)
+            print(f"Web investigation: {len(findings)} findings ({confirmed} verified matches)")
+        elif args.source == "detect-web":
             input_dir = args.input_dir or resolve_web_run(args.run) / "normalized"
             output_dir = args.output_dir or (
                 input_dir.parent / "detection" if args.run else LOCAL_DATA / "web/detection"
             )
             window = args.window_seconds if args.window_seconds is not None else 300
-            alerts, report, outputs = run_detection(input_dir, output_dir, window)
-            print(f"Web detection: {report['event_count']} events -> {len(alerts)} review alerts")
+            threshold = args.alert_threshold if args.alert_threshold is not None else 4
+            alerts, report, outputs = run_detection(input_dir, output_dir, window, args.adapter or "market", threshold)
+            print(f"Web detection: {report['event_count']} events -> {len(alerts)} alerts, "
+                  f"{report['observation_count']} observations ({report['coverage']['status']})")
         elif args.source == "ssh":
             captures = args.captures or [SSH_SAMPLE / "raw/baseline.txt",
                                          SSH_SAMPLE / "raw/login-sequence.txt"]

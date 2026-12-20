@@ -163,23 +163,117 @@ See the [four-phase web investigation plan](../../docs/web-investigation-plan.md
 python3 pipeline.py detect-web --run RUN_ID
 ```
 
-The command writes `web-alerts.jsonl`, `web-alerts.csv`, and
-`web-detection-report.json` to the run's `detection/` directory. It reads
+The command writes `web-alerts.jsonl`, `web-observations.jsonl`,
+`web-alerts.csv`, and `web-detection-report.json` to the run's `detection/`
+directory. The CSV includes observations that stayed below the alert threshold.
+The command reads
 only normalized telemetry and the evidence index. The CSV includes the
 observation, evidence IDs, raw locations, rule settings and limitations.
 For a normalized fixture outside the run layout, use `--input-dir` and
 `--output-dir`. See the [detection baseline](../../docs/web-investigation-plan.md#detection-baseline)
 for the rule and its interpretation.
 
-## Reset the lab database
+## Reset the web lab
 
-This deletes web scores, accounts, sessions and reset history. It preserves
-capture directories and SSH samples.
+From the repository root, remove the web containers and the current and
+legacy Market database volumes:
 
 ```sh
-export WEB_RUN_DIR="$PWD/data/local/web/runs/$(cat data/local/web/.last-run)/raw"
-docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml stop web-nginx web-app web-db
-docker compose -f labs/ssh/compose.yaml -f labs/web/compose.yaml rm -f web-nginx web-app web-db
-docker volume rm noxalyt-lab_web-data-v2
-sh labs/start.sh
+labs/reset.sh web
+labs/start.sh web
 ```
+
+The reset clears Market app state, including accounts, sessions and scores.
+Saved captures and analyst cases stay available. Use `sudo` if your Docker
+setup requires it.
+
+## Investigate and open a web run
+
+After normalization and detection, build the analyst review bundle:
+
+```sh
+python3 pipeline.py investigate-web --run RUN_ID
+```
+
+The investigator rechecks the cited raw records and writes findings into the
+run's `review/` directory. A verified match describes what the evidence
+supports. Missing or altered citations stay visible in the finding.
+The bundle also carries below-threshold signals with their evidence links.
+Open **Observations** in the console to review them even when the Alerts
+queue is empty.
+
+With the analyst frontend built, point its API to this bundle and use a
+run-specific case database:
+
+```sh
+run=data/local/web/runs/RUN_ID
+NOXALYT_DATA_DIR="$run/review" NOXALYT_CASE_DB="$run/review/cases.sqlite3" \
+  python -m uvicorn apps.api.main:create_app --factory --host 127.0.0.1 --port 8001
+```
+
+## Follow live proxy and application logs
+
+For an existing run under `data/local/web/runs/`, start the collector with
+explicit scope labels:
+
+```sh
+run=RUN_ID
+python3 pipeline.py live-web --run "$run" --tenant lab --deployment market
+```
+
+The collector follows both files in `raw/`. It starts at the beginning of an
+unseen stream. Restart with the same arguments to resume the saved positions.
+`--once` performs one bounded poll of both streams. Keep append-only files or
+rotate by renaming them in the same directory (for example, with a numeric
+suffix). Retain renamed files until the collector has drained them.
+
+To export a coherent batch while the collector runs:
+
+```sh
+python3 pipeline.py snapshot-web --run "$run" --tenant lab --deployment market
+```
+
+The command prints a snapshot directory containing `web-events.jsonl` and
+`web-evidence.json`. Select that directory with `pipeline.py detect-web
+--input-dir` to replay detection. The manifest includes checkpoint positions,
+rejected lines, and notices about lost source files or detected truncation.
+The journal retains original bytes, including malformed records. It saves only
+complete newline-terminated records and retains the original event timestamp
+when records arrive late. Identical normalized events share one ID, while their
+original positions remain in the evidence index.
+
+The collector can drain a renamed file whose identity it observed and that is
+still reachable. It cannot recover bytes deleted, compressed, or overwritten
+before collection. Copy-truncate can lose unread records even when detected.
+The scope labels partition local journals and correlation; SaaS authentication
+and authorization are separate work. The collector can export batches on demand. The separate shadow worker below
+evaluates committed records and publishes them to the dashboard.
+
+## Shadow detection and dashboard
+
+Keep the live collector running for the run, tenant, and deployment. In a
+second terminal start the shadow worker for that same scope:
+
+```sh
+run=RUN_ID
+python3 pipeline.py shadow-web --run "$run" --tenant lab --deployment market
+```
+
+The worker checks the journal every five seconds by default. When records have
+changed, it publishes a complete evaluation with observations, potential
+alerts, findings, and evidence. An unchanged journal is skipped, including
+after a worker restart. Use `--once` for a single evaluation.
+
+Start the built dashboard against the shadow feed:
+
+```sh
+run=data/local/web/runs/RUN_ID
+NOXALYT_SHADOW_DIR="$run/live/lab/market/shadow" NOXALYT_CASE_DB="$run/review/cases.sqlite3" \
+  python -m uvicorn apps.api.main:create_app --factory --host 127.0.0.1 --port 8001
+```
+
+The dashboard refreshes its shadow queues while open. Observations and
+potential alerts have inspectable evidence. Shadow alerts are read-only,
+and saved cases remain accessible from their existing database. The worker
+has no notification or response actions. It replays the full journal when
+a batch changes, so use this mode for the lab and evaluation workloads.

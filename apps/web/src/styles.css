@@ -101,3 +101,15 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-siz
   .queue-list { max-height: 14rem; overflow: auto; padding: 3px; }
   .review-header { align-items: flex-start; }
 }
+
+.text-link { color: #abe1db; text-decoration: underline; text-underline-offset: .2em; }
+.observation-evidence { list-style: none; margin: .65rem 0 0; padding: 0; }
+.observation-evidence li { border-top: 1px solid var(--border); padding: .55rem 0; }
+@media (max-width: 380px) {
+  .topbar, .topbar nav { gap: .65rem; }
+}
+
+.shadow-status { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline;
+  padding: .55rem clamp(1rem, 3vw, 2rem); border-bottom: 1px solid var(--border);
+  color: var(--muted); background: #172823; font-size: .82rem; }
+.shadow-status strong { color: var(--accent); }

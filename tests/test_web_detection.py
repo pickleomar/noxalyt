@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from noxalyt.detection.web import SessionClientChange
 from noxalyt.detection.web_batch import run_detection
+from noxalyt.detection.web_signals import SessionRiskPolicy
 
 
 def observations():
@@ -79,8 +80,10 @@ class WebDetectionTests(unittest.TestCase):
             index_file = root / "web-evidence.json"
             index_file.write_text(json.dumps(index))
             alerts, report, outputs = run_detection(root, root / "detection")
-            self.assertEqual((report["event_count"], report["alert_count"]), (3, 1))
-            self.assertEqual(alerts[0]["username"], "=untrusted")
+            self.assertEqual((report["event_count"], report["alert_count"], report["observation_count"]), (3, 0, 1))
+            self.assertEqual(alerts, [])
+            observation = json.loads(outputs["observations"].read_text())
+            self.assertEqual(observation["username"], "=untrusted")
             with outputs["sheet"].open(newline="") as sheet:
                 row, = csv.DictReader(sheet)
             self.assertEqual(row["username"], "'=untrusted")
@@ -92,3 +95,45 @@ class WebDetectionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inconsistent evidence"):
                 run_detection(root, root / "detection")
             self.assertEqual(before, {name: path.read_bytes() for name, path in outputs.items()})
+
+    def test_policy_correlates_equivalent_sources_and_keeps_scopes_separate(self):
+        login, first, last_proxy = observations()
+        login_proxy = {**last_proxy, "event_id": "login-proxy", "request_id": login["request_id"],
+                       "source_ip": "198.51.100.42"}
+        later = {**first, "event_id": "later", "request_id": "later-request",
+                 "timestamp": "2026-12-17T01:36:23Z", "previous_user_agent_sha256": "new",
+                 "current_user_agent_sha256": "next"}
+        last_proxy["request_id"] = later["request_id"]
+        policy = SessionRiskPolicy()
+
+        market, coverage = policy.evaluate([login, first, later, login_proxy, last_proxy])
+        self.assertEqual([row["risk_score"] for row in market], [1, 4])
+        self.assertEqual([row["disposition"] for row in market], ["observation", "alert"])
+        self.assertEqual(coverage["status"], "evaluated")
+
+        common = {"scope": "example-product", "host": "example.example", "actor": "analyst",
+                  "session": "logical-session"}
+        feed = [
+            {**common, "kind": "session_sign_in", "event_id": "login", "timestamp": login["timestamp"],
+             "request_id": "sign-in"},
+            {**common, "kind": "session_client_change", "event_id": "first", "timestamp": first["timestamp"],
+             "request_id": "change-one", "previous_client": "old", "current_client": "new"},
+            {**common, "kind": "session_client_change", "event_id": "later", "timestamp": later["timestamp"],
+             "request_id": "change-two", "previous_client": "new", "current_client": "next"},
+            {**common, "kind": "http_request", "event_id": "proxy-sign-in", "timestamp": login["timestamp"],
+             "request_id": "sign-in", "source_ip": login_proxy["source_ip"]},
+            {**common, "kind": "http_request", "event_id": "proxy-change", "timestamp": later["timestamp"],
+             "request_id": "change-two", "source_ip": last_proxy["source_ip"]},
+        ]
+        canonical, _ = policy.evaluate(feed, "canonical")
+        self.assertEqual([row["risk_score"] for row in canonical], [1, 4])
+        self.assertEqual(set(canonical[-1]["signals"]), set(market[-1]["signals"]))
+        feed[0]["scope"] = "other-tenant"
+        self.assertEqual(policy.evaluate(feed, "canonical")[0], [])
+
+    def test_missing_session_observations_are_reported(self):
+        _, _, proxy = observations()
+        candidates, coverage = SessionRiskPolicy().evaluate([proxy])
+        self.assertEqual(candidates, [])
+        self.assertEqual(coverage["status"], "insufficient_observed_telemetry")
+        self.assertEqual(coverage["unobserved_session_kinds"], ["session_client_change", "session_sign_in"])
