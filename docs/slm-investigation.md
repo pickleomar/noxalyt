@@ -65,12 +65,13 @@ PYTHONPATH=src python3 -m noxalyt.slm.benchmark \
 ```
 
 Choose a new output directory on each run. Both 8B models use the same
-case packets, temperature zero, a 4,096-token context, and a 512-token output
-cap. Use `--context 2048` only as a separate matched experiment. For a
-controlled run use a dedicated Ollama instance with one model loaded at a
-time. The report records whether a model was already resident, generation
-placement and timing, and sampled machine-wide RAM and VRAM when available.
-Machine-wide usage includes other processes.
+case packets, temperature zero, a 4,096-token context, and a 1,024-token output
+cap by default. Pass `--output-tokens 512` to reproduce the earlier comparison
+setting; keep it fixed across models within one run. Use `--context 2048` only
+as a separate matched experiment. For a controlled run use a dedicated Ollama
+instance with one model loaded at a time. The report records whether a model was
+already resident, generation placement and timing, and sampled machine-wide RAM
+and VRAM when available. Machine-wide usage includes other processes.
 
 The benchmark writes individual decisions and failures in `results.jsonl`,
 verdict metrics in `summary.json`, and a worksheet in `claim-review.csv`.
@@ -88,7 +89,11 @@ accepted responses. It also reports coverage and abstention:
 expected-vs-predicted matrix. When labels include `family`, `by_family` repeats
 the classification metrics for each family. Coverage, abstention and failure
 rates add up to 100% of cases; validation failures are a subset of failures.
-Fill the worksheet's support column after reading the cited raw evidence.
+Failures record a safe `failure_reason` (`truncated_json`, `invalid_json`, or
+`schema_validation`) when available, plus `done_reason` and
+`hit_output_limit` in row metrics; raw model responses are not stored. The
+summary also records the inference context/output settings. Fill the
+worksheet's support column after reading the cited raw evidence.
 Schema and citation-ID validation alone cannot establish that a claim is true.
 The gold labels never enter the model request.
 

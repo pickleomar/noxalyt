@@ -102,9 +102,14 @@ def _classification_metrics(rows):
                             "recall": tp / positives if positives else None,
                             "f1": 2 * tp / (positives + predicted) if positives else None}
     supported = [row["f1"] for row in per_label.values() if row["f1"] is not None]
+    failure_reasons = Counter(
+        reason for row in rows
+        if (reason := row.get("failure_reason") or row.get("metrics", {}).get("failure_reason"))
+    )
     return {
         "cases": cases, "valid_responses": valid, "answered": answered, "abstentions": abstentions,
         "failures": failures, "validation_failures": validation_failures,
+        "failure_reasons": dict(sorted(failure_reasons.items())),
         "coverage": answered / cases if cases else None,
         "abstention_rate": abstentions / cases if cases else None,
         "failure_rate": failures / cases if cases else None,
@@ -229,6 +234,9 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
     # Record the dataset and Git revision so the report can be traced back.
     report = {"split": split, "projection": projection, "capture_groups": sorted({case["group"] for case in selected}),
               "manifest_sha256": _digest(manifest_path), "labels_sha256": _digest(labels_path), "models": {}}
+    settings = getattr(client, "settings", None)
+    if settings is not None:
+        report["inference_settings"] = {"context": settings.context, "output_tokens": settings.output_tokens}
     try:
         report["git_revision"] = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
@@ -276,8 +284,11 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
                     # A failed reply has no prediction, so the scorer can
                     # distinguish it from a valid "insufficient_evidence".
                     failure_type = "validation" if isinstance(exc, InvalidInvestigationResponse) else "runtime"
+                    failure_reason = exc.metrics.get("failure_reason")
                     row.update(error=str(exc), failure_type=failure_type,
                                metrics={"elapsed_s": time.monotonic() - started, **exc.metrics, **peaks})
+                    if failure_reason:
+                        row["failure_reason"] = failure_reason
                 raw.write(json.dumps(row) + "\n")
                 raw.flush()
                 rows.append(row)
@@ -296,11 +307,15 @@ def main():
     parser.add_argument("--models", nargs="+", choices=["rules", *MODELS], default=["rules", "mist", "qwen-modified"])
     parser.add_argument("--split", default="pilot")
     parser.add_argument("--context", type=int, choices=[2048, 4096], default=4096)
+    parser.add_argument("--output-tokens", type=int, default=InferenceSettings().output_tokens)
     parser.add_argument("--port", type=int, default=11434)
     args = parser.parse_args()
+    if args.output_tokens < 1:
+        parser.error("--output-tokens must be positive")
     try:
+        settings = InferenceSettings(context=args.context, output_tokens=args.output_tokens, port=args.port)
         report = run_benchmark(args.manifest, args.labels, args.output_dir, args.models,
-                               OllamaClient(InferenceSettings(context=args.context, port=args.port)), args.split)
+                               OllamaClient(settings), args.split)
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(str(error))
     for model, result in report["models"].items():

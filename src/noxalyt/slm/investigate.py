@@ -68,7 +68,7 @@ def schema(packet=None):
     return _object({
         "verdict": _string_enum(VERDICTS),
         "risk": _string_enum(RISKS),
-        "claims": {"type": "array", "maxItems": 8, "items": _object({
+        "claims": {"type": "array", "maxItems": 3, "items": _object({
             "kind": _string_enum(kinds), "text": {"type": "string", "maxLength": 240},
             "evidence_ids": {"type": "array", "minItems": 1, "maxItems": 8,
                              "items": citation},
@@ -89,11 +89,17 @@ class InvestigationError(RuntimeError):
 class InvalidInvestigationResponse(InvestigationError):
     """Ollama returned a response that failed decision validation."""
 
+    def __init__(self, message, metrics=None, reason=None):
+        super().__init__(message, metrics)
+        self.reason = reason
+
 
 def validate_decision(value, packet):
     """Validate model fields and derive dashboard fields from the verdict."""
     def fail(reason):
-        raise InvalidInvestigationResponse(f"The model output did not pass validation: {reason}.")
+        raise InvalidInvestigationResponse(
+            f"The model output did not pass validation: {reason}.", reason="schema_validation"
+        )
 
     if not isinstance(value, dict) or set(value) != set(schema()["required"]):
         fail("unexpected investigation fields")
@@ -102,7 +108,7 @@ def validate_decision(value, packet):
         fail("invalid verdict or risk")
     available = {row["evidence_id"]: row["kind"] for row in packet["events"]}
     claims, limitations = value["claims"], value["limitations"]
-    if not isinstance(claims, list) or len(claims) > 8 or not isinstance(limitations, list) or len(limitations) > 5:
+    if not isinstance(claims, list) or len(claims) > 3 or not isinstance(limitations, list) or len(limitations) > 5:
         fail("invalid claim or limitation list")
     if verdict != "insufficient_evidence" and not claims:
         fail("a verdict requires a cited claim")
@@ -125,7 +131,7 @@ def validate_decision(value, packet):
 @dataclass(frozen=True)
 class InferenceSettings:
     context: int = 4096
-    output_tokens: int = 512
+    output_tokens: int = 1024
     timeout: float = 120
     port: int = 11434
 
@@ -233,16 +239,27 @@ class OllamaClient:
             "unavailable_evidence_count": packet["unavailable_evidence_count"],
             "elapsed_s": elapsed, "first_visible_token_s": first_token,
             "input_tokens": final.get("prompt_eval_count"), "output_tokens": tokens,
+            "done_reason": final.get("done_reason"),
+            "hit_output_limit": tokens is not None and tokens >= settings.output_tokens,
             "load_duration_ns": final.get("load_duration"),
             "tokens_per_second": tokens / (duration / 1e9) if tokens is not None and duration else None,
             "model_resident_bytes": placement.get("size"), "model_vram_bytes": placement.get("size_vram"),
         }
         try:
-            decision = validate_decision(json.loads("".join(pieces)), packet)
-        except InvalidInvestigationResponse as exc:
-            raise InvalidInvestigationResponse(str(exc), metrics) from exc
+            parsed = json.loads("".join(pieces))
         except (TypeError, ValueError) as exc:
-            raise InvalidInvestigationResponse(
-                "The model did not return a valid investigation object.", metrics
-            ) from exc
+            reason = "truncated_json" if metrics["hit_output_limit"] else "invalid_json"
+            metrics["failure_reason"] = reason
+            message = (
+                "The model output was truncated before a complete investigation object was returned."
+                if reason == "truncated_json"
+                else "The model did not return a valid investigation object."
+            )
+            raise InvalidInvestigationResponse(message, metrics, reason=reason) from exc
+        try:
+            decision = validate_decision(parsed, packet)
+        except InvalidInvestigationResponse as exc:
+            reason = exc.reason or "schema_validation"
+            metrics["failure_reason"] = reason
+            raise InvalidInvestigationResponse(str(exc), metrics, reason=reason) from exc
         return {"decision": decision, "metrics": metrics}

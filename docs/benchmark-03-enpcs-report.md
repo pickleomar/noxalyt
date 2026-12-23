@@ -4,7 +4,10 @@
 **Split:** `enpcs-replay`  
 **Projection:** `web-audit-v1`  
 **Prompt version:** `case-investigation-v4`  
-**Status:** Diagnostic/dev benchmark — not a final held-out score.
+**Status:** Historical diagnostic/dev benchmark — generated before the Phase 0
+checkpoint commit (`git_worktree_dirty: true`), and superseded by benchmark 04
+after the output-cap and safe-failure changes. Do not treat it as a final
+held-out score.
 
 ## 1. Executive Summary
 

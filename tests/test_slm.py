@@ -12,9 +12,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from noxalyt.slm.benchmark import run_benchmark, summarize
 from noxalyt.slm.evidence import build_packet
 from noxalyt.slm.investigate import (
+    MODELS,
     PROMPT_VERSION,
     TEMPLATE,
     VERDICT_POLICY,
+    InferenceSettings,
+    InvalidInvestigationResponse,
     InvestigationError,
     OllamaClient,
     schema,
@@ -68,6 +71,12 @@ class SlmTests(unittest.TestCase):
         with self.assertRaises(InvestigationError):
             validate_decision(self.decision, self.packet)
 
+    def test_prompt_claim_limit_matches_schema_and_validator(self):
+        self.assertEqual(schema(self.packet)["properties"]["claims"]["maxItems"], 3)
+        too_many = [{**self.decision["claims"][0]} for _ in range(4)]
+        with self.assertRaises(InvestigationError):
+            validate_decision({**self.decision, "claims": too_many}, self.packet)
+
     def test_app_derives_next_step_and_normalizes_abstention_risk(self):
         self.assertNotIn("next_step", schema(self.packet)["properties"])
         cases = [
@@ -83,13 +92,15 @@ class SlmTests(unittest.TestCase):
 
     def test_benchmark_reports_validation_separately_from_verdict_agreement(self):
         summary = summarize([
-            {"expected": "review", "failure_type": "validation", "error": "Bad citation"},
+            {"expected": "review", "failure_type": "validation", "error": "Bad citation",
+             "failure_reason": "schema_validation"},
             {"expected": "routine", "failure_type": "runtime", "error": "Runtime unavailable"},
             {"expected": "review", "predicted": "routine"},
             {"expected": "insufficient_evidence", "predicted": "insufficient_evidence"},
         ])
         self.assertEqual(summary["failures"], 2)
         self.assertEqual(summary["validation_failures"], 1)
+        self.assertEqual(summary["failure_reasons"], {"schema_validation": 1})
         self.assertEqual(summary["valid_responses"], 2)
         self.assertEqual(summary["answered"], 1)
         self.assertEqual(summary["abstentions"], 1)
@@ -125,6 +136,46 @@ class SlmTests(unittest.TestCase):
             output = client.investigate("mist", {"events": [], "unavailable_evidence_count": 3})
         self.assertEqual(output["decision"]["verdict"], "insufficient_evidence")
         self.assertEqual(output["metrics"]["source"], "evidence_guard")
+
+    def test_ollama_classifies_truncated_json_without_storing_raw_output(self):
+        packet = {"events": [{"evidence_id": "evt_1", "kind": "http_request"}],
+                  "unavailable_evidence_count": 0}
+        client = OllamaClient(InferenceSettings(output_tokens=4))
+        model, prefix = MODELS["mist"]
+
+        def metadata(path):
+            if path == "/api/tags":
+                return {"models": [{"name": model, "digest": "sha256:" + prefix,
+                                    "details": {"quantization_level": "Q4_K_M"}}]}
+            if path == "/api/version":
+                return {"version": "test"}
+            return {"models": []}
+
+        class Connection:
+            def close(self):
+                pass
+
+        class Response:
+            def __init__(self):
+                self.lines = iter([
+                    json.dumps({"message": {"content": '{"verdict": "review"'}}).encode() + b"\n",
+                    json.dumps({"done": True, "done_reason": "length", "eval_count": 4,
+                                "prompt_eval_count": 8}).encode() + b"\n",
+                ])
+
+            def readline(self, limit):
+                return next(self.lines, b"")
+
+        with patch.object(client, "metadata", side_effect=metadata), patch.object(
+            client, "_request", return_value=(Connection(), Response())
+        ):
+            with self.assertRaises(InvalidInvestigationResponse) as caught:
+                client.investigate("mist", packet)
+        metrics = caught.exception.metrics
+        self.assertEqual(caught.exception.reason, "truncated_json")
+        self.assertEqual(metrics["failure_reason"], "truncated_json")
+        self.assertTrue(metrics["hit_output_limit"])
+        self.assertEqual(metrics["done_reason"], "length")
 
     def test_web_audit_projection_excludes_adjudication_and_free_text(self):
         with tempfile.TemporaryDirectory() as directory:
