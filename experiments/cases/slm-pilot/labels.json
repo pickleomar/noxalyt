@@ -1,0 +1,22 @@
+{
+  "ssh-routine": {
+    "verdict": "routine",
+    "rationale": "One successful login with no corroborating signal in the case."
+  },
+  "ssh-repeated-failures": {
+    "verdict": "review",
+    "rationale": "Five failures precede a successful login for the same account and source."
+  },
+  "ssh-missing-failure": {
+    "verdict": "insufficient_evidence",
+    "rationale": "One cited failure is withheld; the full reported sequence cannot be verified."
+  },
+  "web-routine": {
+    "verdict": "routine",
+    "rationale": "A successful browser sign-in with its proxy response."
+  },
+  "web-client-change": {
+    "verdict": "insufficient_evidence",
+    "rationale": "Only one client change is observed; no prior linked change or different source network corroborates it."
+  }
+}

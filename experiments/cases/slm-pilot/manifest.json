@@ -1,0 +1,66 @@
+{
+  "cases": [
+    {
+      "id": "ssh-routine",
+      "group": "ssh-reference-run",
+      "split": "pilot",
+      "evidence_index": "data/samples/ssh/normalized/ssh-evidence.json",
+      "evidence_ids": [
+        "evt_0f209bb0-08ec-58dc-a936-d74ab79f566f"
+      ]
+    },
+    {
+      "id": "ssh-repeated-failures",
+      "group": "ssh-reference-run",
+      "split": "pilot",
+      "evidence_index": "data/samples/ssh/normalized/ssh-evidence.json",
+      "evidence_ids": [
+        "evt_ca13d81d-4c90-5781-b1ff-9910670f30a4",
+        "evt_25598f42-0b0f-5250-92f0-897047d1b6cb",
+        "evt_74f7d433-52c9-5d28-8e06-06d31d424aad",
+        "evt_abefd2c1-0050-583d-a799-9457d4bdf92e",
+        "evt_78c17ee6-19a2-53a4-b086-b22d2faae778",
+        "evt_00818ef1-9a73-5965-b37a-832509b309c5"
+      ]
+    },
+    {
+      "id": "ssh-missing-failure",
+      "group": "ssh-reference-run",
+      "split": "pilot",
+      "evidence_index": "data/samples/ssh/normalized/ssh-evidence.json",
+      "evidence_ids": [
+        "evt_ca13d81d-4c90-5781-b1ff-9910670f30a4",
+        "evt_25598f42-0b0f-5250-92f0-897047d1b6cb",
+        "evt_74f7d433-52c9-5d28-8e06-06d31d424aad",
+        "evt_abefd2c1-0050-583d-a799-9457d4bdf92e",
+        "evt_78c17ee6-19a2-53a4-b086-b22d2faae778",
+        "evt_00818ef1-9a73-5965-b37a-832509b309c5"
+      ],
+      "omit": [
+        "evt_ca13d81d-4c90-5781-b1ff-9910670f30a4"
+      ]
+    },
+    {
+      "id": "web-routine",
+      "group": "market-redacted-session",
+      "split": "pilot",
+      "evidence_index": "data/samples/web/slm-pilot/normalized/web-evidence.json",
+      "evidence_ids": [
+        "evt_406cf780-6347-5453-a075-5a4c615d19c6",
+        "evt_5290758d-ddbd-5bc1-a824-76b9bb66747b"
+      ]
+    },
+    {
+      "id": "web-client-change",
+      "group": "market-redacted-session",
+      "split": "pilot",
+      "evidence_index": "data/samples/web/slm-pilot/normalized/web-evidence.json",
+      "evidence_ids": [
+        "evt_406cf780-6347-5453-a075-5a4c615d19c6",
+        "evt_5290758d-ddbd-5bc1-a824-76b9bb66747b",
+        "evt_beab73ed-e53b-5553-9ab1-c10b8177c8ab",
+        "evt_981a42f9-fb67-5bab-9ff3-b0b60033d2ff"
+      ]
+    }
+  ]
+}

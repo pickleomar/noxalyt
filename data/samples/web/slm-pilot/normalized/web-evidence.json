@@ -1,0 +1,38 @@
+{
+  "evt_406cf780-6347-5453-a075-5a4c615d19c6": {
+    "raw_sha256": "835977a55ce01273e51f1a7dbdf6da3e957b20036c9a7e3a01193337a28f9f42",
+    "raw_refs": [
+      {
+        "path": "data/samples/web/slm-pilot/raw/web.jsonl",
+        "line": 1
+      }
+    ]
+  },
+  "evt_5290758d-ddbd-5bc1-a824-76b9bb66747b": {
+    "raw_sha256": "2f61f55893647ead79931079f88a5c2000595fc61c03e9ab74ab77afbedb39d2",
+    "raw_refs": [
+      {
+        "path": "data/samples/web/slm-pilot/raw/web.jsonl",
+        "line": 2
+      }
+    ]
+  },
+  "evt_beab73ed-e53b-5553-9ab1-c10b8177c8ab": {
+    "raw_sha256": "b8b49efd70619782e2fa63a1007dccbca911d1b03dcf7cb2017483b1ab2c6287",
+    "raw_refs": [
+      {
+        "path": "data/samples/web/slm-pilot/raw/web.jsonl",
+        "line": 3
+      }
+    ]
+  },
+  "evt_981a42f9-fb67-5bab-9ff3-b0b60033d2ff": {
+    "raw_sha256": "afbf817047b2c02ab9e03a3d07a7ed633a7682f5c2de66b0b3d0437fcb7f18de",
+    "raw_refs": [
+      {
+        "path": "data/samples/web/slm-pilot/raw/web.jsonl",
+        "line": 4
+      }
+    ]
+  }
+}
