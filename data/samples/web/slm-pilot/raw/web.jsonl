@@ -1,0 +1,4 @@
+{"timestamp": "2026-12-17T01:52:20.485673+00:00", "service": "web-app", "event_type": "login_success", "auth_method": "session", "outcome": "success", "request_id": "fixture-request-1", "actor": "fixture-account", "session_sha256": "fixture-session"}
+{"timestamp": "2026-12-17T01:52:20+00:00", "service": "web-nginx", "status": 302, "method": "POST", "request_id": "fixture-request-1", "source_ip": "192.0.2.7"}
+{"timestamp": "2026-12-17T01:52:20.507713+00:00", "service": "web-app", "event_type": "session_user_agent_changed", "request_id": "fixture-request-2", "actor": "fixture-account", "session_sha256": "fixture-session", "previous_user_agent_sha256": "fixture-client-a", "current_user_agent_sha256": "fixture-client-b"}
+{"timestamp": "2026-12-17T01:52:20+00:00", "service": "web-nginx", "status": 200, "method": "GET", "request_id": "fixture-request-2", "source_ip": "192.0.2.7"}

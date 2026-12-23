@@ -1,21 +1,27 @@
 """Local analyst API for saved SSH and web reviews."""
 
-import hashlib
 import logging
 import json
 import os
 import sqlite3
+import sys
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from noxalyt.slm.evidence import verified_record
+from noxalyt.slm.investigate import DASHBOARD_MODELS, InferenceSettings, OllamaClient
+
+from apps.api.slm_jobs import InvestigationJobs
 
 
 def _index(path, key, required):
@@ -155,24 +161,13 @@ class ReviewFeed:
 
 
 def _read_record(entry, root):
-    for ref in entry.get("raw_refs", []):
-        try:
-            path = (root / ref["path"]).resolve()
-            if not path.is_relative_to(root) or ref["line"] < 1:
-                continue
-            with path.open(encoding="utf-8") as capture:
-                for number, line in enumerate(capture, 1):
-                    if number == ref["line"]:
-                        record = line.rstrip("\r\n")
-                        if hashlib.sha256(record.encode()).hexdigest() == entry["raw_sha256"]:
-                            return {"record": record, "raw_ref": ref}
-                        break
-        except (OSError, ValueError, RuntimeError):
-            continue
-    raise HTTPException(409, "Original record is missing or has changed.")
+    record = verified_record(entry, root)
+    if record is None:
+        raise HTTPException(409, "Original record is missing or has changed.")
+    return record
 
 
-def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None):
+def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None, slm_client=None):
     data_dir = Path(data_dir or os.environ.get("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized"))
     configured_shadow = shadow_dir or os.environ.get("NOXALYT_SHADOW_DIR")
     shadow_dir = Path(configured_shadow).resolve() if configured_shadow else None
@@ -198,6 +193,13 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
             snapshot TEXT NOT NULL
         )""")
         db.execute("CREATE INDEX IF NOT EXISTS cases_created ON cases(created_at DESC, case_id)")
+
+    model = os.environ.get("NOXALYT_SLM_MODEL", "mist")
+    if model not in DASHBOARD_MODELS:
+        raise ValueError("The dashboard SLM must be mist or qwen-small.")
+    port = int(os.environ.get("NOXALYT_OLLAMA_PORT", "11434"))
+    jobs = InvestigationJobs(database, slm_client or OllamaClient(InferenceSettings(port=port)),
+                             model, evidence_root)
 
     def lookup(records, item_id, label):
         if item_id not in records:
@@ -308,6 +310,22 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     def case_detail(case_id: str):
         case = get_case(case_id)
         return {key: value for key, value in case.items() if key != "evidence"}
+
+    @app.get("/api/cases/{case_id}/slm-investigations")
+    def saved_investigations(case_id: str):
+        get_case(case_id)
+        return {"items": jobs.list(case_id)}
+
+    @app.post("/api/cases/{case_id}/slm-investigations", status_code=202)
+    def start_investigation(case_id: str, tasks: BackgroundTasks):
+        if shadow_dir:
+            raise HTTPException(409, "Shadow mode is read-only.")
+        case = get_case(case_id)
+        job = jobs.start(case_id)
+        if job is None:
+            raise HTTPException(409, "A local investigation is already running.")
+        tasks.add_task(jobs.run, job["run_id"], case)
+        return job
 
     @app.get("/api/cases/{case_id}/evidence/{event_id}")
     def case_evidence(case_id: str, event_id: str):

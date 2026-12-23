@@ -64,3 +64,5 @@ evidence available. To work on the frontend, keep the API running and use
 
 To run the API integration tests, install `apps/api/requirements-test.txt`
 and run `python -m unittest discover -s apps/api/tests`.
+
+For local model setup and the paired 8B pilot, see [SLM investigation and evaluation](docs/slm-investigation.md).

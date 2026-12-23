@@ -113,3 +113,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-siz
   padding: .55rem clamp(1rem, 3vw, 2rem); border-bottom: 1px solid var(--border);
   color: var(--muted); background: #172823; font-size: .82rem; }
 .shadow-status strong { color: var(--accent); }
+
+.slm-history { display: grid; gap: .4rem; margin: .75rem 0; color: var(--muted); font-size: .83rem; }
+.slm-history select { max-width: 100%; min-width: 0; padding: .4rem; color: inherit;
+  background: #0c1119; border: 1px solid var(--border); border-radius: 5px; }
+.slm-model-name { overflow-wrap: anywhere; }
+.slm-investigation .metadata { margin: .8rem 0; }
+.slm-investigation .limitations { margin-top: .8rem; }

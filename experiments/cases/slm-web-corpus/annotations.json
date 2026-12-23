@@ -1,0 +1,43 @@
+{
+  "captures": {
+    "20261217T015201Z-4ozjW1": {
+      "session-fixation": [249, 250, 251, 252],
+      "idor-receipt": [6, 255, 256],
+      "time-blind": [257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268],
+      "jwt-confusion": [408, 409],
+      "reset-token": [411, 413, 415, 416, 418, 420],
+      "ssrf-internal": [421, 422],
+      "path-traversal": [423],
+      "csrf-grant": [425, 426],
+      "stored-xss": [427, 428, 430, 431, 432],
+      "flag_start": 433,
+      "search_control": [257, 258, 259]
+    },
+    "20261220T180746Z-r1uJbX": {
+      "session-fixation": [56, 57, 58, 59],
+      "idor-receipt": [6, 62, 63],
+      "time-blind": [64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75],
+      "jwt-confusion": [215, 216],
+      "reset-token": [218, 220, 222, 223, 225, 227],
+      "ssrf-internal": [228, 229],
+      "path-traversal": [230],
+      "csrf-grant": [232, 233],
+      "stored-xss": [234, 235, 246, 247, 249],
+      "flag_start": 236,
+      "search_control": [64, 65, 66]
+    },
+    "20261220T211028Z-cLXd8S": {
+      "session-fixation": [56, 57, 58, 59],
+      "idor-receipt": [6, 62, 63],
+      "time-blind": [64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75],
+      "jwt-confusion": [215, 216],
+      "reset-token": [218, 220, 222, 223, 225, 227],
+      "ssrf-internal": [228, 229],
+      "path-traversal": [230],
+      "csrf-grant": [232, 233],
+      "stored-xss": [234, 235, 237, 238, 239],
+      "flag_start": 240,
+      "search_control": [64, 65, 66]
+    }
+  }
+}

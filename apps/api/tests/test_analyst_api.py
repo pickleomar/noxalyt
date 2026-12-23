@@ -147,3 +147,29 @@ class AnalystApiTests(unittest.TestCase):
         self.assertEqual(client.get("/api/status").json()["state"], "stale")
         self.assertEqual(client.get("/api/status").json()["batch"], second.name)
         self.assertEqual(client.get("/api/cases").json()["total"], 0)
+
+    def test_ai_investigation_is_saved_independently_of_deterministic_finding(self):
+        from noxalyt.slm.investigate import validate_decision
+
+        class FakeClient:
+            def investigate(self, model, packet):
+                event = packet["events"][0]
+                decision = validate_decision({
+                    "verdict": "review", "risk": "medium", "limitations": ["Identity is unverified."],
+                    "claims": [{"kind": event["kind"], "text": "Observed a login failure.",
+                                "evidence_ids": [event["evidence_id"]]}],
+                }, packet)
+                return {"decision": decision, "metrics": {"model": model, "source": "test", "elapsed_s": 0}}
+
+        with TestClient(create_app(self.data, self.db, self.root, slm_client=FakeClient())) as client:
+            opened = client.post(self.route + "/case")
+            case_route = opened.headers["Location"]
+            before = client.get(case_route).json()["investigation"]
+            endpoint = case_route + "/slm-investigations"
+            self.assertEqual(client.post(endpoint).status_code, 202)
+            self.assertEqual(client.get(case_route).json()["investigation"], before)
+        reopened = self.new_client().get(endpoint).json()["items"]
+        self.assertEqual(len(reopened), 1)
+        self.assertEqual(reopened[0]["state"], "complete")
+        self.assertEqual(reopened[0]["result"]["decision"]["verdict"], "review")
+        self.assertEqual(reopened[0]["result"]["decision"]["next_step"], "request_analyst_review")

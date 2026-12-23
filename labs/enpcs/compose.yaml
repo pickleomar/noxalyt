@@ -1,0 +1,29 @@
+services:
+  db:
+    ports: !reset []
+    networks: [backend-only]
+  backend:
+    build: !override
+      context: ${ENPCS_APP_DIR:?Set ENPCS_APP_DIR}
+      dockerfile: ${NOXALYT_ENPCS_DIR:?Set NOXALYT_ENPCS_DIR}/backend.Dockerfile
+      additional_contexts:
+        enpcs-overlay: ${NOXALYT_ENPCS_DIR:?Set NOXALYT_ENPCS_DIR}
+    command: ["gunicorn", "--bind", "0.0.0.0:3000", "--workers", "1", "--threads", "8", "--pythonpath", "/noxalyt", "telemetry:app"]
+    ports: !reset []
+    networks: [backend-only, capture-edge]
+    volumes:
+      - ${NOXALYT_ENPCS_DIR}/telemetry.py:/noxalyt/telemetry.py:ro
+      - ${ENPCS_RAW_DIR:?Set ENPCS_RAW_DIR}:/evidence
+  proxy:
+    image: nginx:1.28-alpine
+    ports: ['127.0.0.1:${ENPCS_PORT:-8090}:80']
+    networks: [capture-edge]
+    volumes:
+      - ${NOXALYT_ENPCS_DIR}/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${ENPCS_RAW_DIR}:/evidence
+    depends_on: [backend]
+
+networks:
+  backend-only:
+    internal: true
+  capture-edge: {}
