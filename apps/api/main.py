@@ -20,7 +20,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from noxalyt.slm.evidence import verified_record
 from noxalyt.slm.investigate import DASHBOARD_MODELS, InferenceSettings, OllamaClient
+from noxalyt.state.store import SqliteStateStore
 
+from apps.api.foundation_routes import create_foundation_router
 from apps.api.slm_jobs import InvestigationJobs
 
 
@@ -167,7 +169,9 @@ def _read_record(entry, root):
     return record
 
 
-def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None, slm_client=None):
+def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None, slm_client=None,
+               state_store=None, retrieval_service=None, workflow_runner=None, approval_gate=None,
+               sandbox_executor=None):
     data_dir = Path(data_dir or os.environ.get("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized"))
     configured_shadow = shadow_dir or os.environ.get("NOXALYT_SHADOW_DIR")
     shadow_dir = Path(configured_shadow).resolve() if configured_shadow else None
@@ -193,6 +197,13 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
             snapshot TEXT NOT NULL
         )""")
         db.execute("CREATE INDEX IF NOT EXISTS cases_created ON cases(created_at DESC, case_id)")
+
+    store = state_store or SqliteStateStore(database)
+    app.include_router(create_foundation_router(
+        database, state_store=store, retrieval_service=retrieval_service,
+        workflow_runner=workflow_runner, approval_gate=approval_gate,
+        sandbox_executor=sandbox_executor,
+    ))
 
     model = os.environ.get("NOXALYT_SLM_MODEL", "mist")
     if model not in DASHBOARD_MODELS:
