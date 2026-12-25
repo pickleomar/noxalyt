@@ -199,6 +199,13 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         db.execute("CREATE INDEX IF NOT EXISTS cases_created ON cases(created_at DESC, case_id)")
 
     store = state_store or SqliteStateStore(database)
+    if retrieval_service is None:
+        backend = os.environ.get("NOXALYT_RETRIEVAL_BACKEND", "fake").strip().lower()
+        if backend == "local":
+            from noxalyt.retrieval.factory import create_retrieval_service_from_env
+            retrieval_service = create_retrieval_service_from_env()
+        elif backend != "fake":
+            raise ValueError("NOXALYT_RETRIEVAL_BACKEND must be fake or local")
     app.include_router(create_foundation_router(
         database, state_store=store, retrieval_service=retrieval_service,
         workflow_runner=workflow_runner, approval_gate=approval_gate,

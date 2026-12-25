@@ -1,0 +1,227 @@
+{
+  "suite_id": "retrieval-development-v1",
+  "description": "Synthetic development retrieval cases over approved repository knowledge snapshots. Not held-out evaluation labels.",
+  "cases": [
+    {
+      "case_id": "none-ssh-query",
+      "query": "SSH brute force repeated failed logins",
+      "mode": "none",
+      "scopes": ["ssh"],
+      "limit": 3,
+      "expect": {
+        "no_results": true,
+        "min_passages": 0,
+        "min_graph_facts": 0,
+        "backend": "none",
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "vector-ssh-triage",
+      "query": "repeated failed SSH login attempts followed by a successful login",
+      "mode": "vector",
+      "scopes": ["ssh"],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "runbook-ssh-bruteforce-triage",
+          "threat-intel-safe-ssh-pattern"
+        ],
+        "top_document_ids": [
+          "runbook-ssh-bruteforce-triage",
+          "threat-intel-safe-ssh-pattern"
+        ],
+        "min_passages": 1,
+        "max_passages": 3,
+        "backend": "vector-index",
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "vector-web-triage",
+      "query": "normalized web request metadata status codes actor session changes avoid raw request response bodies",
+      "mode": "vector",
+      "scopes": ["web"],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": ["runbook-web-request-triage"],
+        "top_document_ids": ["runbook-web-request-triage"],
+        "min_passages": 1,
+        "max_passages": 3,
+        "backend": "vector-index"
+      }
+    },
+    {
+      "case_id": "vector-sql-injection",
+      "query": "SQL injection database handling do not store raw query text",
+      "mode": "vector",
+      "scopes": ["web"],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": ["cwe-89-sql-injection"],
+        "top_document_ids": ["cwe-89-sql-injection"],
+        "min_passages": 1,
+        "max_passages": 3,
+        "backend": "vector-index"
+      }
+    },
+    {
+      "case_id": "vector-log4j",
+      "query": "Apache Log4j2 JNDI lookup remote code execution affected versions remediation",
+      "mode": "vector",
+      "scopes": ["dependencies"],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": ["cve-2021-44228-log4j2"],
+        "top_document_ids": ["cve-2021-44228-log4j2"],
+        "min_passages": 1,
+        "max_passages": 3,
+        "backend": "vector-index"
+      }
+    },
+    {
+      "case_id": "graph-auth-bruteforce",
+      "query": "brute force authentication mechanisms repeated failures",
+      "mode": "graph",
+      "scopes": ["auth"],
+      "limit": 5,
+      "expect": {
+        "any_fact_objects": ["T1110"],
+        "min_graph_facts": 1,
+        "max_graph_facts": 5,
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "graph-web-technique",
+      "query": "internet facing web application exploitation request patterns",
+      "mode": "graph",
+      "scopes": ["web"],
+      "limit": 5,
+      "expect": {
+        "any_fact_objects": ["T1190"],
+        "min_graph_facts": 1,
+        "max_graph_facts": 5
+      }
+    },
+    {
+      "case_id": "graph-path-traversal",
+      "query": "path traversal restricted directory external input",
+      "mode": "graph",
+      "scopes": ["web"],
+      "limit": 5,
+      "expect": {
+        "any_fact_objects": ["CWE-22"],
+        "min_graph_facts": 1,
+        "max_graph_facts": 5
+      }
+    },
+    {
+      "case_id": "graph-ssh-scope-isolation",
+      "query": "SSH brute force repeated failed login",
+      "mode": "graph",
+      "scopes": ["ssh"],
+      "limit": 5,
+      "expect": {
+        "any_fact_subjects": [
+          "runbook-ssh-bruteforce-triage",
+          "threat-intel-safe-ssh-pattern"
+        ],
+        "min_graph_facts": 1,
+        "max_graph_facts": 5
+      }
+    },
+    {
+      "case_id": "hybrid-ssh-triage",
+      "query": "repeated failed SSH login attempts followed by successful login",
+      "mode": "hybrid",
+      "scopes": ["ssh"],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "runbook-ssh-bruteforce-triage",
+          "threat-intel-safe-ssh-pattern"
+        ],
+        "any_fact_subjects": [
+          "runbook-ssh-bruteforce-triage",
+          "threat-intel-safe-ssh-pattern"
+        ],
+        "min_passages": 1,
+        "max_passages": 3,
+        "min_graph_facts": 1,
+        "max_graph_facts": 3
+      }
+    },
+    {
+      "case_id": "hybrid-auth-triage",
+      "query": "brute force attempts against authentication mechanisms",
+      "mode": "hybrid",
+      "scopes": ["auth"],
+      "limit": 4,
+      "expect": {
+        "any_document_ids": ["mitre-attack-t1110-brute-force"],
+        "any_fact_objects": ["T1110"],
+        "min_passages": 1,
+        "max_passages": 4,
+        "min_graph_facts": 1,
+        "max_graph_facts": 4
+      }
+    },
+    {
+      "case_id": "vector-unavailable-scope",
+      "query": "SSH brute force authentication failures",
+      "mode": "vector",
+      "scopes": ["not-a-scope"],
+      "limit": 5,
+      "expect": {
+        "no_results": true,
+        "backend": "vector-index",
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "graph-unavailable-scope",
+      "query": "SSH brute force authentication failures",
+      "mode": "graph",
+      "scopes": ["not-a-scope"],
+      "limit": 5,
+      "expect": {
+        "no_results": true,
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "hybrid-unavailable-scope",
+      "query": "SSH brute force authentication failures",
+      "mode": "hybrid",
+      "scopes": ["not-a-scope"],
+      "limit": 5,
+      "expect": {
+        "no_results": true,
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "vector-zero-limit",
+      "query": "SSH brute force authentication failures",
+      "mode": "vector",
+      "scopes": ["ssh"],
+      "limit": 0,
+      "expect": {
+        "no_results": true,
+        "summary_status": "empty_request"
+      }
+    },
+    {
+      "case_id": "hybrid-empty-query",
+      "query": "   ",
+      "mode": "hybrid",
+      "scopes": ["ssh"],
+      "limit": 3,
+      "expect": {
+        "no_results": true,
+        "summary_status": "empty_request"
+      }
+    }
+  ]
+}
