@@ -1,0 +1,724 @@
+{
+  "average_provenance_coverage": 1.0,
+  "by_mode": {
+    "graph": {
+      "average_latency_ms": 17.695,
+      "average_provenance_coverage": 1.0,
+      "cases": 5,
+      "passed": 5,
+      "total_backend_calls": 5
+    },
+    "hybrid": {
+      "average_latency_ms": 5.705,
+      "average_provenance_coverage": 1.0,
+      "cases": 4,
+      "passed": 4,
+      "total_backend_calls": 7
+    },
+    "none": {
+      "average_latency_ms": 0.026,
+      "average_provenance_coverage": 1.0,
+      "cases": 1,
+      "passed": 1,
+      "total_backend_calls": 1
+    },
+    "vector": {
+      "average_latency_ms": 3.911,
+      "average_provenance_coverage": 1.0,
+      "cases": 6,
+      "passed": 6,
+      "total_backend_calls": 6
+    }
+  },
+  "cases": [
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "none",
+          "status": "ok"
+        }
+      ],
+      "case_id": "none-ssh-query",
+      "checks": {
+        "expected_backend": true,
+        "limit_respected": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 0.026,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "none",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SSH brute force repeated failed logins",
+      "scopes": [
+        "ssh"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-ssh-triage",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "runbook-ssh-bruteforce-triage",
+        "threat-intel-safe-ssh-pattern"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.771,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 2,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 2,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "repeated failed SSH login attempts followed by a successful login",
+      "scopes": [
+        "ssh"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-web-triage",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "runbook-web-request-triage",
+        "cwe-89-sql-injection",
+        "mitre-attack-t1190-public-app-exploit"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.557,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "normalized web request metadata status codes actor session changes avoid raw request response bodies",
+      "scopes": [
+        "web"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-sql-injection",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "cwe-89-sql-injection",
+        "runbook-web-request-triage",
+        "cwe-22-path-traversal"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.01,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SQL injection database handling do not store raw query text",
+      "scopes": [
+        "web"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-log4j",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "cve-2021-44228-log4j2"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.483,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 1,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 1,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "Apache Log4j2 JNDI lookup remote code execution affected versions remediation",
+      "scopes": [
+        "dependencies"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "graph-auth-bruteforce",
+      "checks": {
+        "any_fact_objects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "min_graph_facts": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [
+        "CWE-287",
+        "T1078",
+        "T1110"
+      ],
+      "graph_fact_count": 3,
+      "latency_ms": 77.159,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "graph",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 3,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "brute force authentication mechanisms repeated failures",
+      "scopes": [
+        "auth"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "graph-web-technique",
+      "checks": {
+        "any_fact_objects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "min_graph_facts": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [],
+      "fact_objects": [
+        "CWE-22",
+        "T1190",
+        "runbook-web-request-triage"
+      ],
+      "graph_fact_count": 3,
+      "latency_ms": 3.577,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "graph",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 3,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "internet facing web application exploitation request patterns",
+      "scopes": [
+        "web"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "graph-path-traversal",
+      "checks": {
+        "any_fact_objects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "min_graph_facts": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [],
+      "fact_objects": [
+        "CWE-22"
+      ],
+      "graph_fact_count": 1,
+      "latency_ms": 2.976,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "graph",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 1,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "path traversal restricted directory external input",
+      "scopes": [
+        "web"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "graph-ssh-scope-isolation",
+      "checks": {
+        "any_fact_subjects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "min_graph_facts": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [],
+      "fact_objects": [
+        "runbook-ssh-bruteforce-triage",
+        "threat-intel-safe-ssh-pattern"
+      ],
+      "graph_fact_count": 2,
+      "latency_ms": 2.086,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "graph",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 2,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SSH brute force repeated failed login",
+      "scopes": [
+        "ssh"
+      ]
+    },
+    {
+      "backend_calls": 2,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        },
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "hybrid-ssh-triage",
+      "checks": {
+        "any_document_ids": true,
+        "any_fact_subjects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "max_passages": true,
+        "min_graph_facts": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "runbook-ssh-bruteforce-triage",
+        "threat-intel-safe-ssh-pattern"
+      ],
+      "fact_objects": [
+        "runbook-ssh-bruteforce-triage",
+        "threat-intel-safe-ssh-pattern"
+      ],
+      "graph_fact_count": 2,
+      "latency_ms": 8.281,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "hybrid",
+      "passage_count": 2,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 2,
+        "cited_passages": 2,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "repeated failed SSH login attempts followed by successful login",
+      "scopes": [
+        "ssh"
+      ]
+    },
+    {
+      "backend_calls": 2,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        },
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "hybrid-auth-triage",
+      "checks": {
+        "any_document_ids": true,
+        "any_fact_objects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "max_passages": true,
+        "min_graph_facts": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "mitre-attack-t1110-brute-force",
+        "cwe-287-improper-authentication",
+        "mitre-attack-t1078-valid-accounts"
+      ],
+      "fact_objects": [
+        "CWE-287",
+        "T1078",
+        "T1110"
+      ],
+      "graph_fact_count": 3,
+      "latency_ms": 7.986,
+      "limit": 4,
+      "limit_respected": true,
+      "mode": "hybrid",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 3,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "brute force attempts against authentication mechanisms",
+      "scopes": [
+        "auth"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-unavailable-scope",
+      "checks": {
+        "expected_backend": true,
+        "limit_respected": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.624,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SSH brute force authentication failures",
+      "scopes": [
+        "not-a-scope"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "graph-unavailable-scope",
+      "checks": {
+        "limit_respected": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 2.678,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "graph",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SSH brute force authentication failures",
+      "scopes": [
+        "not-a-scope"
+      ]
+    },
+    {
+      "backend_calls": 2,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        },
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "hybrid-unavailable-scope",
+      "checks": {
+        "limit_respected": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 6.541,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "hybrid",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SSH brute force authentication failures",
+      "scopes": [
+        "not-a-scope"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "none",
+          "status": "empty_request"
+        }
+      ],
+      "case_id": "vector-zero-limit",
+      "checks": {
+        "limit_respected": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 0.021,
+      "limit": 0,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SSH brute force authentication failures",
+      "scopes": [
+        "ssh"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "none",
+          "status": "empty_request"
+        }
+      ],
+      "case_id": "hybrid-empty-query",
+      "checks": {
+        "limit_respected": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 0.012,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "hybrid",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "   ",
+      "scopes": [
+        "ssh"
+      ]
+    }
+  ],
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "failed_cases": 0,
+  "generated_at": "2026-12-25T14:33:17.959454+00:00",
+  "graph_backend": "neo4j",
+  "index_metadata": {
+    "built_at": "2026-12-25T14:33:17.641008+00:00",
+    "chunk_count": 10,
+    "chunking_version": "knowledge-chunk-v1",
+    "document_count": 10,
+    "embedding_bytes": "15360",
+    "embedding_dimension": 384,
+    "embedding_model": "BAAI/bge-small-en-v1.5",
+    "embedding_version": "1",
+    "index_checksum": "dc8e60bf1d55bb32cb15c1677dfb73120d906ca3d37eb7c0abdd359a67796d4e",
+    "index_version": "knowledge-index-v1",
+    "ingestion_run_id": "ingest-0b46b995c8fedb7f",
+    "schema_version": "1",
+    "source_snapshot_sha256": "0b46b995c8fedb7f3c83a06ea24da479fec5017767c01548baf8061620cfabba"
+  },
+  "pass_rate": 1.0,
+  "passed_cases": 16,
+  "suite": "retrieval-development-v1",
+  "total_cases": 16
+}
