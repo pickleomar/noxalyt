@@ -1,6 +1,5 @@
 # Benchmark 03 Report: ENPCS Replay with Verdict Policy v4
 
-**Date:** 2026-12-23  
 **Split:** `enpcs-replay`  
 **Projection:** `web-audit-v1`  
 **Prompt version:** `case-investigation-v4`  

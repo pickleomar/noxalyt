@@ -78,7 +78,7 @@ def investigate_ssh(alert, events_by_id, evidence, evidence_root):
         if success_verified else "The triggering successful login could not be verified."
     )
     limitations = [
-        "The logs do not identify who entered the password or establish account compromise."
+        "The login pattern alone does not establish that the account was compromised."
     ]
     if not confirmed:
         limitations.append("The available evidence does not confirm the detector's threshold and triggering success together.")

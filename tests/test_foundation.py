@@ -114,9 +114,9 @@ class ContractAndStubTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "state.sqlite3"
             store = SqliteStateStore(database)
-            self.assertEqual(store.schema_versions(), [SCHEMA_VERSION])
+            self.assertEqual(store.schema_versions(), list(range(1, SCHEMA_VERSION + 1)))
             SqliteStateStore(database)
-            self.assertEqual(store.schema_versions(), [SCHEMA_VERSION])
+            self.assertEqual(store.schema_versions(), list(range(1, SCHEMA_VERSION + 1)))
 
             with sqlite3.connect(database) as db:
                 db.execute(

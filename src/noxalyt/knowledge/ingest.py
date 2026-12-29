@@ -115,7 +115,9 @@ def ingest_directory(
     embedding_version: str | None = None,
     index_version: str | None = None,
 ) -> KnowledgeCorpus:
-    """Load approved local source snapshots and build a deterministic corpus."""
+    """Load approved local source snapshots and build a deterministic corpus.
+    1. Go inside the knowledge directory and collect the approved documents.
+2. Organize those documents into a collection ready for processing."""
     documents, redaction_count = load_source_directory(source_dir)
     return build_corpus(
         documents,

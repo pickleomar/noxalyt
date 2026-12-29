@@ -24,7 +24,7 @@ class FakeRetrievalService:
         if request.limit > 0 and request.mode in {"vector", "hybrid"}:
             passages.append(Passage(
                 passage_id="phase-1-stub-passage",
-                text="Phase 1 stub retrieval passage. Replace with approved knowledge in Phase 2.",
+                text="Phase 1 stub retrieval passage to be replaced with approved knowledge in Phase 2.",
                 source_id="phase-1-stub",
                 source_version="0",
                 score=1.0,

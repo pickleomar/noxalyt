@@ -223,3 +223,24 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Inference experiments: keep small summaries/READMEs tracked; raw and large outputs stay local.
+experiments/inference/**/raw/
+experiments/inference/**/runs/
+experiments/inference/**/artifacts/
+experiments/inference/**/checkpoints/
+experiments/inference/**/models/
+experiments/inference/**/cache/
+experiments/inference/**/tmp/
+experiments/inference/**/*.jsonl
+experiments/inference/**/*.csv
+experiments/inference/**/*.log
+experiments/inference/**/*.sqlite3
+experiments/inference/**/*.bin
+experiments/inference/**/*.gguf
+experiments/inference/**/*.safetensors
+experiments/inference/**/*.onnx
+experiments/inference/**/*.pt
+experiments/inference/**/*.pth
+experiments/inference/**/*.ckpt
+experiments/inference/**/__pycache__/

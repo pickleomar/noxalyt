@@ -1,6 +1,5 @@
 # Phase 2 dependency and scope spike
 
-**Date:** 2026-12-24  
 **Status:** decisions recorded; Phase 2 implementation completed (see
 [`docs/retrieval.md`](retrieval.md)).
 
