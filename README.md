@@ -68,4 +68,7 @@ and run `python -m unittest discover -s apps/api/tests`.
 For the Phase 1 contracts, walking-skeleton endpoints, state schema, and
 environment notes, see [Phase 1 foundation](docs/phase-1-foundation.md).
 
+For the Phase 3 stateful workflow, checkpoint/resume behavior, and LangGraph
+dependency decision, see [Phase 3 workflow](docs/phase-3-workflow.md).
+
 For local model setup and the paired 8B pilot, see [SLM investigation and evaluation](docs/slm-investigation.md).

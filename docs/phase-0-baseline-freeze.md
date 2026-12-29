@@ -1,6 +1,5 @@
 # Phase 0 baseline freeze
 
-Recorded: 2026-12-23
 
 This note freezes the reproducible development baseline for the SLM
 investigation slice before Phase 1 work begins. It records code changes,

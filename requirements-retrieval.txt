@@ -1,5 +1,5 @@
 # Phase 2 knowledge, retrieval, and Neo4j dependencies.
-# Verified with Python 3.14.10 on 2026-12-24.
+# Verified with Python 3.14.10 
 fastembed==0.10.0
 neo4j==6.4.1
 numpy==2.5.5

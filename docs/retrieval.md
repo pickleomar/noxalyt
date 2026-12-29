@@ -237,7 +237,6 @@ PYTHONPATH=src .venv/bin/python -m noxalyt.knowledge.retrieval_eval \
   --local-files-only
 ```
 
-Verified on 2026-12-25:
 
 - Core suite: **94 tests OK** (2 optional integration tests skipped without
   env vars).

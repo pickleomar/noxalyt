@@ -84,6 +84,7 @@ class InvestigationResult:
     checkpoints: list[dict]
     tool_traces: list[dict]
     limitations: list[str]
+    retrieval_provenance: list[dict] = field(default_factory=list)
 
 
 @dataclass

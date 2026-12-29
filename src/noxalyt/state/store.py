@@ -2,7 +2,8 @@
 
 from contextlib import closing
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 import sqlite3
 from pathlib import Path
@@ -17,7 +18,7 @@ from noxalyt.contracts import (
     WorkflowConfig,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _now() -> str:
@@ -93,6 +94,30 @@ _MIGRATIONS = (
         )""",
         "CREATE INDEX IF NOT EXISTS audit_events_case ON audit_events(case_id, id)",
         "CREATE INDEX IF NOT EXISTS audit_events_run ON audit_events(run_id, id)",
+    )),
+    (2, (
+        """CREATE TABLE IF NOT EXISTS workflow_checkpoints (
+            checkpoint_id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL,
+            case_id TEXT NOT NULL,
+            sequence INTEGER NOT NULL,
+            node TEXT NOT NULL,
+            status TEXT NOT NULL,
+            state_json TEXT NOT NULL,
+            state_sha256 TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            config_hash TEXT NOT NULL,
+            case_snapshot_sha256 TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(run_id, sequence)
+        )""",
+        "CREATE INDEX IF NOT EXISTS workflow_checkpoints_run ON workflow_checkpoints(run_id, sequence)",
+        """CREATE TABLE IF NOT EXISTS workflow_run_locks (
+            run_id TEXT PRIMARY KEY,
+            owner TEXT NOT NULL,
+            acquired_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        )""",
     )),
 )
 
@@ -306,6 +331,180 @@ class SqliteStateStore:
             "proposal_id": row[0], "status": row[1], "outcome": row[2],
             "verification_refs": _load(row[3]), "timestamp": row[4],
         } for row in rows]
+
+    # Workflow checkpoints and run leases --------------------------------
+
+    @staticmethod
+    def _checkpoint_summary(row) -> dict[str, Any]:
+        return {
+            "checkpoint_id": row[0], "run_id": row[1], "case_id": row[2],
+            "sequence": row[3], "node": row[4], "status": row[5],
+            "state_sha256": row[6], "config_hash": row[7],
+            "case_snapshot_sha256": row[8], "created_at": row[9],
+        }
+
+    def save_workflow_checkpoint(
+        self,
+        *,
+        run_id: str,
+        case_id: str,
+        sequence: int,
+        node: str,
+        status: str,
+        state: dict[str, Any],
+        config: dict[str, Any],
+        case_snapshot_sha256: str,
+    ) -> dict[str, Any]:
+        """Persist one completed workflow step, idempotently for a sequence."""
+        if not isinstance(run_id, str) or not run_id.strip():
+            raise ValueError("run_id must be a non-empty string")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise ValueError("case_id must be a non-empty string")
+        if type(sequence) is not int or sequence < 1:
+            raise ValueError("sequence must be a positive integer")
+        if not isinstance(node, str) or not node.strip():
+            raise ValueError("node must be a non-empty string")
+        if not isinstance(status, str) or not status.strip():
+            raise ValueError("status must be a non-empty string")
+        if not isinstance(state, dict):
+            raise ValueError("state must be a JSON object")
+        if not isinstance(config, dict):
+            raise ValueError("config must be a JSON object")
+        if not isinstance(case_snapshot_sha256, str) or not case_snapshot_sha256:
+            raise ValueError("case_snapshot_sha256 is required")
+
+        state_json = _dump(state)
+        state_sha256 = hashlib.sha256(state_json.encode("utf-8")).hexdigest()
+        # Keep checkpoint config hashing identical to canonical workflow
+        # config hashes produced by the agent state helpers.
+        config_json = json.dumps(config, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+        config_hash = hashlib.sha256(config_json.encode("utf-8")).hexdigest()
+        checkpoint_id = f"{run_id}:{sequence:04d}"
+        created_at = _now()
+
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                existing = db.execute(
+                    """SELECT checkpoint_id, state_sha256
+                       FROM workflow_checkpoints
+                       WHERE run_id = ? AND sequence = ?""",
+                    (run_id, sequence),
+                ).fetchone()
+                if existing is not None:
+                    if existing[1] != state_sha256:
+                        raise ValueError(
+                            "A checkpoint already exists for this run/sequence with different state."
+                        )
+                    db.rollback()
+                    return self.get_checkpoint(existing[0])
+                db.execute(
+                    """INSERT INTO workflow_checkpoints
+                       (checkpoint_id, run_id, case_id, sequence, node, status,
+                        state_json, state_sha256, config_json, config_hash,
+                        case_snapshot_sha256, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (checkpoint_id, run_id, case_id, sequence, node, status,
+                     state_json, state_sha256, config_json, config_hash,
+                     case_snapshot_sha256, created_at),
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return self.get_checkpoint(checkpoint_id)
+
+    def get_checkpoint(self, checkpoint_id: str) -> dict[str, Any]:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT checkpoint_id, run_id, case_id, sequence, node, status,
+                          state_json, state_sha256, config_json, config_hash,
+                          case_snapshot_sha256, created_at
+                   FROM workflow_checkpoints WHERE checkpoint_id = ?""",
+                (checkpoint_id,),
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"Checkpoint not found: {checkpoint_id}")
+        state_json = row[6]
+        actual_hash = hashlib.sha256(state_json.encode("utf-8")).hexdigest()
+        if actual_hash != row[7]:
+            raise ValueError("Checkpoint state integrity check failed.")
+        config_json = row[8]
+        if hashlib.sha256(config_json.encode("utf-8")).hexdigest() != row[9]:
+            raise ValueError("Checkpoint config integrity check failed.")
+        return {
+            **self._checkpoint_summary((row[0], row[1], row[2], row[3], row[4],
+                                        row[5], row[7], row[9], row[10], row[11])),
+            "state": _load(state_json),
+            "config": _load(config_json),
+        }
+
+    def list_workflow_checkpoints(self, run_id: str) -> list[dict[str, Any]]:
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                """SELECT checkpoint_id, run_id, case_id, sequence, node, status,
+                          state_sha256, config_hash, case_snapshot_sha256, created_at
+                   FROM workflow_checkpoints WHERE run_id = ?
+                   ORDER BY sequence""",
+                (run_id,),
+            ).fetchall()
+        return [self._checkpoint_summary(row) for row in rows]
+
+    def get_latest_checkpoint(self, run_id: str) -> dict[str, Any] | None:
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT checkpoint_id FROM workflow_checkpoints
+                   WHERE run_id = ? ORDER BY sequence DESC LIMIT 1""",
+                (run_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return self.get_checkpoint(row[0])
+
+    def acquire_run_lock(self, run_id: str, owner: str, *,
+                         ttl_seconds: int = 300) -> bool:
+        if not run_id or not owner or type(ttl_seconds) is not int or ttl_seconds < 1:
+            raise ValueError("run_id, owner, and a positive ttl_seconds are required")
+        now = datetime.now(timezone.utc)
+        expires = now + timedelta(seconds=ttl_seconds)
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute(
+                    "SELECT owner, expires_at FROM workflow_run_locks WHERE run_id = ?",
+                    (run_id,),
+                ).fetchone()
+                if row is not None and row[0] != owner:
+                    try:
+                        current_expiry = datetime.fromisoformat(row[1])
+                    except (TypeError, ValueError):
+                        current_expiry = now
+                    if current_expiry > now:
+                        db.rollback()
+                        return False
+                db.execute(
+                    """INSERT INTO workflow_run_locks
+                       (run_id, owner, acquired_at, expires_at)
+                       VALUES (?, ?, ?, ?)
+                       ON CONFLICT(run_id) DO UPDATE SET
+                         owner = excluded.owner,
+                         acquired_at = excluded.acquired_at,
+                         expires_at = excluded.expires_at""",
+                    (run_id, owner, now.isoformat(), expires.isoformat()),
+                )
+                db.commit()
+                return True
+            except Exception:
+                db.rollback()
+                raise
+
+    def release_run_lock(self, run_id: str, owner: str) -> bool:
+        with closing(self._connect()) as db, db:
+            cursor = db.execute(
+                "DELETE FROM workflow_run_locks WHERE run_id = ? AND owner = ?",
+                (run_id, owner),
+            )
+        return cursor.rowcount > 0
 
     # Audit trail --------------------------------------------------------
 

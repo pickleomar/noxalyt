@@ -118,8 +118,3 @@ Results:
 - Core suite: **69 tests passed**
 - API suite: **10 tests passed**
 
-## Next step
-
-Completed in the remaining Phase 2 slices: local embedding adapter, SQLite/NumPy
-vector index, Neo4j knowledge graph, real four-mode retrieval service,
-development evaluation, and security tests. See [`docs/retrieval.md`](retrieval.md).
