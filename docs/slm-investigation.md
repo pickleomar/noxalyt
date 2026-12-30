@@ -27,6 +27,65 @@ A web client change by itself may still be insufficient when it is the only sign
 under review, but the model must consider the full packet and must not let a possible
 benign explanation override other observed behavior that warrants attention.
 
+## Versioned serving configuration
+
+`src/noxalyt/serving/` adds a compatibility layer around the existing
+`OllamaClient`. It leaves the prompt text, output schema, validation rules,
+digest pins, benchmark splits, and evidence projections unchanged while making
+the model, prompt, and serving configuration IDs explicit for every run:
+
+| Alias | Ollama tag | Model config ID | Digest pin |
+|---|---|---|---|
+| `mist` | `hf.co/mradermacher/MiST-8B-GGUF:Q4_K_M` | `model:mist:v1` | `7d3861529b46` |
+| `qwen-modified` | `huihui_ai/qwen3-abliterated:8b` | `model:qwen-modified:v1` | `543f9deff86d` |
+| `qwen` | `qwen3:8b` | `model:qwen:v1` | not pinned |
+| `phi` | `phi4-mini:3.8b-q4_K_M` | `model:phi:v1` | not pinned |
+| `qwen-small` | `qwen3.5:4b` | `model:qwen-small:v1` | not pinned |
+
+`qwen-modified` is the abliterated no-guardrail comparator, not a stock
+Qwen3-8B-Base checkpoint. The existing alias names are preserved for the
+frozen benchmark runs; `qwen` and `phi` remain available for stock-alias
+experiments. The adapter also accepts an exact Ollama tag and resolves it to
+its canonical alias.
+
+- **Prompt config:** `prompt:case-investigation-v4` (`prompt_version:
+  case-investigation-v4`) with the SHA-256 of the prompt template. The prompt
+  text itself is not copied into run metrics.
+- **Serving config:** `serving:ollama:<alias>:<prompt-version>:ctx<context>:out<output-tokens>:temp0:seed42:thinkfalse:v1`.
+  Registry schema version: `serving-registry-v1`.
+- **Per-run metrics:** `model_alias`, `model`, `model_config_id`,
+  `model_family`, `model_digest_pin`, `prompt_version`, `prompt_config_id`,
+  `prompt_template_sha256`, `serving_config_id`, `serving_registry_version`,
+  `runtime_backend`, `model_digest`, `quantization`, `runtime`, `settings`, and
+  `runtime_details`. Live Ollama metadata supplies the digest, quantization,
+  server version, port, placement, load duration, done reason, and sampled
+  resident/VRAM bytes. Unknown runtime fields are recorded as `null` rather
+  than inferred. Only `input_sha256` is stored for the packet; raw packets,
+  model outputs, and response bodies are not stored in metrics.
+- **Benchmark report:** `summary.json` adds `serving_registry_version`,
+  `serving_configs`, and a per-model `serving_config`; every row in
+  `results.jsonl` carries the same versioned metadata, including failed rows.
+  The exact Phase 0 split and projection rules are unchanged, including
+  rejecting the `rules` baseline for `web-audit-v1`.
+
+The adapter can be used directly for model-backed work:
+
+```python
+from noxalyt.serving import VersionedServingAdapter
+from noxalyt.slm.investigate import InferenceSettings, OllamaClient
+
+adapter = VersionedServingAdapter(
+    OllamaClient(InferenceSettings(context=4096, output_tokens=1024))
+)
+result = adapter.investigate("qwen", packet)
+print(adapter.describe("phi"))
+```
+
+The analyst API uses the adapter when running saved-case investigations. vLLM
+is not integrated in this slice; `runtime_backend` is currently always `ollama`
+and no unexecuted backend or optimization claim is recorded. Inference
+comparisons and backend experiments remain Phase 3.4 work.
+
 ## Open the dashboard
 
 Start Ollama locally with a cached model, then build and launch the dashboard
@@ -108,3 +167,21 @@ The [web vulnerability triage corpus](../experiments/cases/slm-web-corpus/README
 expands lab replay to nine scenario families. It has its own evidence
 projection and answer key because the original pilot focused on login
 patterns and session changes.
+
+## Verify versioned serving integration
+
+```sh
+python3 -m unittest tests.test_serving -v
+# 7 tests OK
+
+python3 -m unittest discover -s tests
+# 120 tests OK, 3 optional skipped
+
+.venv/bin/python -m unittest discover -s apps/api/tests
+# 14 tests OK
+```
+
+The serving tests cover registry coverage for all model aliases, deterministic
+versioned IDs, prompt template hashing, compact metadata, successful/guard/
+failure Ollama metrics, adapter enrichment for arbitrary backends and errors,
+benchmark report/row metadata, and preserved split/projection rules.

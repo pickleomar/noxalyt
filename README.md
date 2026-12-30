@@ -71,4 +71,43 @@ environment notes, see [Phase 1 foundation](docs/phase-1-foundation.md).
 For the Phase 3 stateful workflow, checkpoint/resume behavior, and LangGraph
 dependency decision, see [Phase 3 workflow](docs/phase-3-workflow.md).
 
-For local model setup and the paired 8B pilot, see [SLM investigation and evaluation](docs/slm-investigation.md).
+For the Phase 3.2 read-only tool gateway, permissions, budgets, and redacted
+traces, see [Phase 3 agents and tool gateway](docs/agents.md).
+
+For local model setup, versioned model/prompt/serving configuration IDs, and
+the paired 8B pilot, see [SLM investigation and evaluation](docs/slm-investigation.md).
+
+## Optional vLLM feasibility check
+
+The analyst console and benchmark use Ollama. Run this independent inference
+server to test vLLM on Linux x86_64 with an NVIDIA GPU and a driver compatible
+with the CUDA 12.9 build. Use [uv](https://docs.astral.sh/uv/getting-started/installation/)
+from the repository root. Each checkout gets its own ignored `.venv-vllm/`.
+The GPU packages require several GB of downloads.
+
+```sh
+nvidia-smi
+uv venv --python 3.14 .venv-vllm
+uv pip install --python .venv-vllm/bin/python --torch-backend=cu129 -r requirements-vllm.txt
+uv pip check --python .venv-vllm/bin/python
+.venv-vllm/bin/vllm --version
+.venv-vllm/bin/python -c 'import torch; print(torch.version.cuda, torch.cuda.get_device_name(0))'
+```
+
+Start a small test model on localhost. The first launch downloads its weights
+from Hugging Face. The model and memory settings are for a startup check.
+
+```sh
+.venv-vllm/bin/vllm serve Qwen/Qwen2.5-0.5B-Instruct \
+  --host 127.0.0.1 --port 8002 --dtype half --max-model-len 2048 \
+  --gpu-memory-utilization 0.70 --max-num-seqs 1 --enforce-eager
+```
+
+Once startup completes, run this in another terminal and check
+`choices[0].message.content` for a generated reply. Stop the server with Ctrl+C.
+
+```sh
+curl -fsS http://127.0.0.1:8002/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"Qwen/Qwen2.5-0.5B-Instruct","messages":[{"role":"user","content":"Reply with OK."}],"temperature":0,"max_tokens":16}'
+```

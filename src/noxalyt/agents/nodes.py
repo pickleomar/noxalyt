@@ -7,7 +7,6 @@ reading raw incident payloads or executing response actions.
 """
 
 from dataclasses import asdict, dataclass
-import hashlib
 from typing import Any, Callable
 from uuid import uuid4
 
@@ -18,21 +17,22 @@ from noxalyt.agents.state import (
     next_node_after,
     safe_provenance,
 )
-from noxalyt.contracts import ActionProposal, RetrievalRequest, RetrievalResult
-from noxalyt.retrieval.service import RetrievalService
-
-ThreatIntelLookup = Callable[[str, str], RetrievalResult]
+from noxalyt.contracts import ActionProposal, RetrievalResult
+from noxalyt.tools.gateway import ReadOnlyToolGateway, ThreatIntelLookup, ToolCallResult
 
 
 @dataclass
 class NodeDependencies:
-    retrieval: RetrievalService
+    gateway: ReadOnlyToolGateway
     propose_action: bool = False
-    threat_intel_lookup: ThreatIntelLookup | None = None
 
 
-def _sha256_text(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+_TOOL_LABELS = {
+    "evidence.search": "Operational evidence search",
+    "retrieval.search": "Reference retrieval",
+    "graph.query": "Knowledge graph query",
+    "threat_intel.lookup": "Threat-intelligence lookup",
+}
 
 
 def _clip(value: Any, limit: int = 120) -> str:
@@ -90,28 +90,47 @@ def _append_trace(state: dict[str, Any], *, tool: str, node: str, actor: str,
     state["tool_traces"].append(trace)
 
 
-def _retrieval_status(provenance: list[dict[str, Any]], ref_count: int) -> str:
-    statuses = {str(item.get("status", "")) for item in provenance if isinstance(item, dict)}
-    if not statuses:
-        return "ok" if ref_count else "unavailable"
-    if "error" in statuses and "ok" not in statuses:
-        return "error"
-    if "unavailable" in statuses and "ok" not in statuses:
-        return "unavailable"
-    return "ok"
+def _tool_limitation(outcome: ToolCallResult, tool: str) -> str:
+    label = _TOOL_LABELS.get(tool, tool)
+    trace = outcome.trace
+    status = outcome.status
+    if status == "unavailable":
+        if trace.get("reason") == "provider_not_configured":
+            return f"{label} is unavailable because its read-only provider is not configured."
+        return f"{label} is unavailable during this step."
+    if status == "timeout":
+        return f"{label} timed out safely."
+    if status == "denied":
+        reason = trace.get("reason", "denied")
+        return f"{label} was denied by read-only tool policy ({reason})."
+    if status == "limit_exceeded":
+        reason = trace.get("reason", "limit")
+        return f"{label} was skipped because the tool call budget was reached ({reason})."
+    if status == "invalid_arguments":
+        return f"{label} arguments were rejected by schema validation."
+    if status == "error":
+        error_type = trace.get("error_type")
+        if isinstance(error_type, str) and error_type:
+            return f"{label} failed safely ({error_type})."
+        return f"{label} failed safely."
+    return f"{label} returned status {status}."
 
 
-def _record_retrieval_result(
+def _call_tool(
     state: dict[str, Any],
+    deps: NodeDependencies,
     *,
+    tool: str,
+    arguments: dict[str, Any],
     node: str,
     actor: str,
-    tool: str,
-    mode: str,
-    query: str,
-    result: RetrievalResult,
-    limit: int,
-) -> list[str]:
+) -> ToolCallResult:
+    outcome = deps.gateway.call(tool, arguments, actor=actor, node=node)
+    state["tool_traces"].append(dict(outcome.trace))
+    return outcome
+
+
+def _record_retrieval_result(state: dict[str, Any], result: RetrievalResult) -> list[str]:
     provenance = safe_provenance(result.provenance)
     state["retrieval_provenance"].extend(provenance)
     refs = [
@@ -119,76 +138,7 @@ def _record_retrieval_result(
         *(f"{fact.subject}:{fact.predicate}:{fact.object}" for fact in result.graph_facts),
     ]
     _append_unique(state["retrieval_refs"], refs)
-    backends = [
-        str(item.get("backend")) for item in provenance
-        if isinstance(item.get("backend"), str) and item.get("backend")
-    ]
-    _append_trace(
-        state,
-        tool=tool,
-        node=node,
-        actor=actor,
-        status=_retrieval_status(provenance, len(refs)),
-        mode=mode,
-        backend=(backends[0] if backends else "unknown"),
-        query_sha256=_sha256_text(query),
-        limit=limit,
-        result_count=len(refs),
-        passage_count=len(result.passages),
-        graph_fact_count=len(result.graph_facts),
-        provenance_count=len(provenance),
-    )
     return refs
-
-
-def _safe_retrieve(
-    state: dict[str, Any],
-    *,
-    node: str,
-    actor: str,
-    tool: str,
-    mode: str,
-    query: str,
-    request_mode: str,
-    deps: NodeDependencies,
-    limit: int = 3,
-) -> RetrievalResult | None:
-    try:
-        result = deps.retrieval.retrieve(RetrievalRequest(
-            query=query,
-            case_id=state["case_id"],
-            mode=request_mode,  # type: ignore[arg-type]
-            limit=limit,
-        ))
-        if not isinstance(result, RetrievalResult):
-            raise TypeError("retrieval service returned an invalid result")
-    except Exception as exc:  # noqa: BLE001 - safe failure is recorded, never raised raw
-        _append_trace(
-            state,
-            tool=tool,
-            node=node,
-            actor=actor,
-            status="error",
-            mode=mode,
-            query_sha256=_sha256_text(query),
-            limit=limit,
-            error_type=type(exc).__name__,
-        )
-        state["limitations"].append(
-            f"{tool} was unavailable during this step ({type(exc).__name__})."
-        )
-        return None
-    _record_retrieval_result(
-        state,
-        node=node,
-        actor=actor,
-        tool=tool,
-        mode=mode,
-        query=query,
-        result=result,
-        limit=limit,
-    )
-    return result
 
 
 def _triage(state: dict[str, Any], deps: NodeDependencies, actor: str) -> None:
@@ -234,6 +184,47 @@ def _investigation(state: dict[str, Any], deps: NodeDependencies, actor: str) ->
             evidence_ids=evidence_ids,
         )
         _append_finding(state, finding)
+        outcome = _call_tool(
+            state,
+            deps,
+            tool="evidence.search",
+            arguments={
+                "case_id": state["case_id"],
+                "max_records": min(32, len(evidence_ids)),
+            },
+            node="investigation",
+            actor=actor,
+        )
+        if isinstance(outcome.value, dict):
+            events = outcome.value.get("events", [])
+            resolved_ids = [
+                event["evidence_id"]
+                for event in events
+                if isinstance(event, dict) and isinstance(event.get("evidence_id"), str)
+            ]
+            if resolved_ids:
+                _append_finding(state, make_finding(
+                    "investigation-verified-evidence",
+                    "observed",
+                    f"Verified evidence search resolved {len(resolved_ids)} "
+                    "cited case record(s) through the safe evidence view.",
+                    evidence_ids=resolved_ids,
+                ))
+            unavailable = outcome.value.get("unavailable_evidence_count", 0)
+            if type(unavailable) is int and unavailable > 0:
+                state["limitations"].append(
+                    f"Operational evidence search reported {unavailable} "
+                    "unavailable cited record(s)."
+                )
+            truncated = outcome.value.get("truncated_count", 0)
+            if type(truncated) is int and truncated > 0:
+                state["limitations"].append(
+                    f"Operational evidence search window was truncated by {truncated} record(s)."
+                )
+        else:
+            state["limitations"].append(
+                _tool_limitation(outcome, "evidence.search")
+            )
     _append_trace(
         state,
         tool="evidence.inventory",
@@ -262,18 +253,24 @@ def _rag(state: dict[str, Any], deps: NodeDependencies, actor: str) -> None:
             )
         return
     query = f"case:{state['case_id']} approved reference knowledge"
-    result = _safe_retrieve(
+    outcome = _call_tool(
         state,
+        deps,
+        tool="retrieval.search",
+        arguments={
+            "case_id": state["case_id"],
+            "query": query,
+            "mode": "vector",
+            "limit": 3,
+        },
         node="rag",
         actor=actor,
-        tool="retrieval.rag",
-        mode=mode,
-        query=query,
-        request_mode="vector",
-        deps=deps,
     )
+    result = outcome.value if isinstance(outcome.value, RetrievalResult) else None
     if result is None:
+        state["limitations"].append(_tool_limitation(outcome, "retrieval.search"))
         return
+    _record_retrieval_result(state, result)
     for index, passage in enumerate(result.passages[:3], 1):
         finding = make_finding(
             f"rag-reference-{index}",
@@ -301,18 +298,23 @@ def _knowledge_graph(state: dict[str, Any], deps: NodeDependencies, actor: str) 
         )
         return
     query = f"case:{state['case_id']} approved knowledge graph facts"
-    result = _safe_retrieve(
+    outcome = _call_tool(
         state,
+        deps,
+        tool="graph.query",
+        arguments={
+            "case_id": state["case_id"],
+            "query": query,
+            "limit": 3,
+        },
         node="knowledge_graph",
         actor=actor,
-        tool="retrieval.graph",
-        mode=mode,
-        query=query,
-        request_mode="graph",
-        deps=deps,
     )
+    result = outcome.value if isinstance(outcome.value, RetrievalResult) else None
     if result is None:
+        state["limitations"].append(_tool_limitation(outcome, "graph.query"))
         return
+    _record_retrieval_result(state, result)
     for index, fact in enumerate(result.graph_facts[:3], 1):
         ref = f"{fact.subject}:{fact.predicate}:{fact.object}"
         finding = make_finding(
@@ -342,50 +344,26 @@ def _threat_intelligence(state: dict[str, Any], deps: NodeDependencies, actor: s
             reason="retrieval_mode_none",
         )
         return
-    if deps.threat_intel_lookup is None:
-        _append_trace(
-            state,
-            tool="threat_intel.lookup",
-            node="threat_intelligence",
-            actor=actor,
-            status="unavailable",
-            mode=mode,
-            reason="threat_intel_provider_not_configured",
-        )
-        state["limitations"].append(
-            "Threat-intelligence lookup is unavailable in this workflow build."
-        )
-        return
     query = f"case:{state['case_id']} threat intelligence context"
-    try:
-        result = deps.threat_intel_lookup(query, state["case_id"])
-        if not isinstance(result, RetrievalResult):
-            raise TypeError("threat-intelligence provider returned an invalid result")
-    except Exception as exc:  # noqa: BLE001 - safe failure is recorded
-        _append_trace(
-            state,
-            tool="threat_intel.lookup",
-            node="threat_intelligence",
-            actor=actor,
-            status="error",
-            mode=mode,
-            query_sha256=_sha256_text(query),
-            error_type=type(exc).__name__,
-        )
-        state["limitations"].append(
-            f"Threat-intelligence lookup failed safely ({type(exc).__name__})."
-        )
-        return
-    _record_retrieval_result(
+    outcome = _call_tool(
         state,
+        deps,
+        tool="threat_intel.lookup",
+        arguments={
+            "case_id": state["case_id"],
+            "query": query,
+            "limit": 3,
+        },
         node="threat_intelligence",
         actor=actor,
-        tool="threat_intel.lookup",
-        mode=mode,
-        query=query,
-        result=result,
-        limit=3,
     )
+    result = outcome.value if isinstance(outcome.value, RetrievalResult) else None
+    if result is None:
+        state["limitations"].append(
+            _tool_limitation(outcome, "threat_intel.lookup")
+        )
+        return
+    _record_retrieval_result(state, result)
     for index, passage in enumerate(result.passages[:3], 1):
         finding = make_finding(
             f"threat-intel-reference-{index}",

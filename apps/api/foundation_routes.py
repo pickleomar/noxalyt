@@ -40,6 +40,7 @@ def _config_from_payload(payload: dict[str, Any] | None) -> WorkflowConfig:
     if unknown:
         raise HTTPException(422, f"Unknown workflow config fields: {', '.join(sorted(unknown))}.")
 
+    #post payloads defaults -d '{"model": "stub", "prompt_version": "phase-1-stub", "retrieval_mode": "hybrid", "agent_mode": "single"}'
     model = payload.get("model", "stub")
     prompt_version = payload.get("prompt_version", "phase-1-stub")
     retrieval_mode = payload.get("retrieval_mode", "hybrid")
@@ -150,6 +151,9 @@ def create_foundation_router(
         case = require_case(case_id)
         config = _config_from_payload(payload)
         try:
+            #Investigator, investigate this case number, follow these instructions, 
+            # use the information in this case folder, and consult this knowledge library. 
+            # Return your investigation report.
             result = workflow.run(case_id, config, case, retrieval)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc

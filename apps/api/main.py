@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from noxalyt.serving import VersionedServingAdapter
 from noxalyt.slm.evidence import verified_record
 from noxalyt.slm.investigate import DASHBOARD_MODELS, InferenceSettings, OllamaClient
 from noxalyt.state.store import SqliteStateStore
@@ -216,8 +217,12 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     if model not in DASHBOARD_MODELS:
         raise ValueError("The dashboard SLM must be mist or qwen-small.")
     port = int(os.environ.get("NOXALYT_OLLAMA_PORT", "11434"))
-    jobs = InvestigationJobs(database, slm_client or OllamaClient(InferenceSettings(port=port)),
-                             model, evidence_root)
+    jobs = InvestigationJobs(
+        database,
+        VersionedServingAdapter(slm_client or OllamaClient(InferenceSettings(port=port))),
+        model,
+        evidence_root,
+    )
 
     def lookup(records, item_id, label):
         if item_id not in records:

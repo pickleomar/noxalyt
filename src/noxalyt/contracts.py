@@ -23,6 +23,7 @@ class RetrievalRequest:
     limit: int = 5
 
 
+#One returned knowledge passage: ID, text, source ID/version, optional score, and related evidence IDs if any.
 @dataclass
 class Passage:
     passage_id: str
@@ -32,7 +33,7 @@ class Passage:
     score: float | None = None
     evidence_ids: list[str] = field(default_factory=list)
 
-
+#One structured fact: subject - predicate - object, plus source references and evidence IDs.
 @dataclass
 class GraphFact:
     subject: str
@@ -50,6 +51,8 @@ class RetrievalResult:
     provenance: list[dict]
 
 
+#Controls how an investigation runs: model, prompt version, retrieval mode, 
+# agent mode (single/multi), and optional serving config ID.
 @dataclass
 class WorkflowConfig:
     model: str
@@ -71,7 +74,8 @@ class ActionProposal:
     risk: str
     status: str = "proposed"
 
-
+ # The final output of a workflow run: status, findings, evidence IDs, 
+ # retrieval references, proposed actions, checkpoints, tool traces, and limitations.
 @dataclass
 class InvestigationResult:
     run_id: str
