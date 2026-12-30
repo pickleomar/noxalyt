@@ -1,10 +1,11 @@
 """Checkpointed, resumable workflow runner for Phase 3.1."""
 
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from noxalyt.agents.graph import LANGGRAPH_AVAILABLE, WorkflowGraph
-from noxalyt.agents.nodes import NodeDependencies, ThreatIntelLookup
+from noxalyt.agents.nodes import NodeDependencies
 from noxalyt.agents.state import (
     END_NODE,
     NODE_SEQUENCE,
@@ -21,6 +22,13 @@ from noxalyt.agents.state import (
 from noxalyt.contracts import InvestigationResult, WorkflowConfig
 from noxalyt.retrieval.service import RetrievalService
 from noxalyt.state.store import SqliteStateStore
+from noxalyt.tools.adapters import VerifiedEvidenceSearch
+from noxalyt.tools.gateway import (
+    EvidenceSearchProvider,
+    ReadOnlyToolGateway,
+    ThreatIntelLookup,
+)
+from noxalyt.tools.policy import ToolPolicy, policy_for_workflow
 
 VALID_RETRIEVAL_MODES = {"none", "vector", "graph", "hybrid"}
 VALID_AGENT_MODES = {"single", "multi"}
@@ -41,6 +49,9 @@ class StatefulWorkflowRunner:
         *,
         propose_action: bool = False,
         threat_intel_lookup: ThreatIntelLookup | None = None,
+        evidence_search_provider: EvidenceSearchProvider | None = None,
+        evidence_root: str | Path | None = None,
+        tool_policy: ToolPolicy | None = None,
         stop_after_node: str | None = None,
         lock_ttl_seconds: int = 300,
     ) -> None:
@@ -50,9 +61,16 @@ class StatefulWorkflowRunner:
             raise ValueError(f"unknown stop_after_node: {stop_after_node}")
         if type(lock_ttl_seconds) is not int or lock_ttl_seconds < 1:
             raise ValueError("lock_ttl_seconds must be a positive integer")
+        if evidence_search_provider is not None and not callable(evidence_search_provider):
+            raise ValueError("evidence_search_provider must be callable")
+        if tool_policy is not None and not isinstance(tool_policy, ToolPolicy):
+            raise ValueError("tool_policy must be a ToolPolicy")
         self.state_store = state_store
         self.propose_action = propose_action
         self.threat_intel_lookup = threat_intel_lookup
+        self.evidence_search_provider = evidence_search_provider
+        self.evidence_root = Path(evidence_root) if evidence_root is not None else None
+        self.tool_policy = tool_policy
         self.stop_after_node = stop_after_node
         self.lock_ttl_seconds = lock_ttl_seconds
         self.engine_name = "langgraph" if LANGGRAPH_AVAILABLE else "sequential-fallback"
@@ -67,12 +85,37 @@ class StatefulWorkflowRunner:
             raise ValueError(f"unsupported agent mode: {config.agent_mode}")
         return config_to_dict(config)
 
-    def _dependencies(self, retrieval: RetrievalService) -> NodeDependencies:
-        return NodeDependencies(
-            retrieval=retrieval,
-            propose_action=self.propose_action,
-            threat_intel_lookup=self.threat_intel_lookup,
+    def _evidence_provider_for_case(
+        self,
+        case: dict[str, Any],
+    ) -> EvidenceSearchProvider | None:
+        if self.evidence_search_provider is not None:
+            return self.evidence_search_provider
+        if self.evidence_root is not None:
+            return VerifiedEvidenceSearch(case, self.evidence_root).search
+        return None
+
+    def _dependencies(
+        self,
+        retrieval: RetrievalService,
+        state: dict[str, Any],
+        evidence_provider: EvidenceSearchProvider | None,
+    ) -> NodeDependencies:
+        config = state.get("config", {})
+        policy = self.tool_policy or policy_for_workflow(
+            str(config.get("agent_mode", "single")),
+            str(config.get("retrieval_mode", "none")),
         )
+        gateway = ReadOnlyToolGateway(
+            bound_case_id=state["case_id"],
+            policy=policy,
+            retrieval=retrieval,
+            evidence_provider=evidence_provider,
+            threat_intel_lookup=self.threat_intel_lookup,
+            allowed_evidence_ids=state.get("evidence_ids", []),
+            initial_traces=state.get("tool_traces", []),
+        )
+        return NodeDependencies(gateway=gateway, propose_action=self.propose_action)
 
     def start(
         self,
@@ -88,6 +131,7 @@ class StatefulWorkflowRunner:
         config_data = self._validate_config(config)
         run_id = str(uuid4())
         state = new_workflow_state(run_id, case_id, config, case)
+        evidence_provider = self._evidence_provider_for_case(case)
         owner = f"runner:{uuid4()}"
         if not self.state_store.acquire_run_lock(run_id, owner, ttl_seconds=self.lock_ttl_seconds):
             raise ValueError("workflow run is already locked")
@@ -97,6 +141,7 @@ class StatefulWorkflowRunner:
                 config_data=config_data,
                 case_snapshot=case_snapshot_sha256(case),
                 retrieval=retrieval,
+                evidence_provider=evidence_provider,
             )
         finally:
             self.state_store.release_run_lock(run_id, owner)
@@ -186,6 +231,7 @@ class StatefulWorkflowRunner:
                 config_data=config_data,
                 case_snapshot=snapshot_hash,
                 retrieval=retrieval,
+                evidence_provider=self._evidence_provider_for_case(case),
             )
         finally:
             self.state_store.release_run_lock(run_id, owner)
@@ -197,10 +243,11 @@ class StatefulWorkflowRunner:
         config_data: dict[str, Any],
         case_snapshot: str,
         retrieval: RetrievalService,
+        evidence_provider: EvidenceSearchProvider | None,
     ) -> InvestigationResult:
         run_id = state["run_id"]
         case_id = state["case_id"]
-        graph = WorkflowGraph(self._dependencies(retrieval))
+        graph = WorkflowGraph(self._dependencies(retrieval, state, evidence_provider))
         current = state
         try:
             for updated in graph.stream(current):

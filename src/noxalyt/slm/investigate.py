@@ -168,98 +168,144 @@ class OllamaClient:
             connection.close()
 
     def investigate(self, alias, packet):
+        from noxalyt.serving.registry import serving_config_for
+
         model, prefix = MODELS[alias]
         settings = self.settings
+        config = serving_config_for(alias, settings)
+        settings_data = {"num_ctx": settings.context, "num_predict": settings.output_tokens,
+                         "temperature": config.temperature, "seed": config.seed}
         started = time.monotonic()
         first_token = None
+        runtime_details = {
+            "backend": config.runtime_backend,
+            "server_version": None,
+            "port": settings.port,
+            "model_loaded_before": None,
+            "load_duration_ns": None,
+            "done_reason": None,
+            "model_resident_bytes": None,
+            "model_vram_bytes": None,
+        }
         if not packet["events"]:
             return {
                 "decision": {"verdict": "insufficient_evidence", "risk": "unknown", "claims": [],
                              "limitations": ["No cited record was available in a supported format."],
                              "next_step": NEXT_STEPS["insufficient_evidence"]},
-                "metrics": {"source": "evidence_guard", "model": model, "prompt_version": PROMPT_VERSION,
-                            "elapsed_s": time.monotonic() - started,
-                            "unavailable_evidence_count": packet["unavailable_evidence_count"]},
+                "metrics": {
+                    "source": "evidence_guard", **config.metadata(),
+                    "model_digest": None, "runtime": None, "quantization": None,
+                    "runtime_details": {**runtime_details},
+                    "settings": {**settings_data, "think": config.think},
+                    "elapsed_s": time.monotonic() - started,
+                    "unavailable_evidence_count": packet["unavailable_evidence_count"],
+                },
             }
-        tags = self.metadata("/api/tags").get("models", [])
-        installed = next((row for row in tags if row.get("name") == model), None)
-        if not installed:
-            raise InvestigationError(f"The selected local model is not installed: {model}.")
-        digest = installed.get("digest", "").removeprefix("sha256:")
-        if prefix and not digest.startswith(prefix):
-            raise InvestigationError(f"The local model digest for {model} differs from the benchmark pin.")
-        runtime = self.metadata("/api/version").get("version")
-        before = self.metadata("/api/ps").get("models", [])
-        was_loaded = any(item.get("name") == model for item in before)
-        prompt = json.dumps(packet, ensure_ascii=True, sort_keys=True)
-        settings_data = {"num_ctx": settings.context, "num_predict": settings.output_tokens,
-                         "temperature": 0, "seed": 42}
-        payload = {
-            "model": model, "stream": True, "think": False, "format": schema(packet), "options": settings_data,
-            "keep_alive": "2m", "messages": [
-                {"role": "system", "content": TEMPLATE},
-                {"role": "user", "content": prompt},
-            ],
-        }
-        connection, response = self._request("/api/chat", payload)
-        pieces, final, size = [], {}, 0
-        try:
-            while line := response.readline(128_000):
-                if len(line) >= 128_000 or time.monotonic() - started > settings.timeout:
-                    raise InvestigationError("Model response exceeded the investigation limit.")
-                chunk = json.loads(line)
-                if chunk.get("error"):
-                    raise InvestigationError("Local Ollama could not complete the investigation.")
-                part = chunk.get("message", {}).get("content", "")
-                if part:
-                    first_token = first_token if first_token is not None else time.monotonic() - started
-                    size += len(part)
-                    if size > 24_000:
-                        raise InvestigationError("Model response exceeded the investigation limit.")
-                    pieces.append(part)
-                if chunk.get("done"):
-                    final = chunk
-                    break
-        except (OSError, ValueError, HTTPException, AttributeError, TypeError) as exc:
-            raise InvestigationError("Local Ollama returned an incomplete or invalid response.") from exc
-        finally:
-            connection.close()
-        if not final:
-            raise InvestigationError("Local Ollama did not finish the investigation.")
-        elapsed = time.monotonic() - started
-        placement = next((item for item in self.metadata("/api/ps").get("models", [])
-                          if item.get("name") == model), {})
-        tokens, duration = final.get("eval_count"), final.get("eval_duration")
         metrics = {
-            "source": "ollama", "model": model, "model_digest": digest, "runtime": runtime,
-            "quantization": installed.get("details", {}).get("quantization_level"),
-            "prompt_version": PROMPT_VERSION,
-            "input_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
-            "settings": {**settings_data, "think": False}, "was_loaded": was_loaded,
+            "source": "ollama", **config.metadata(),
+            "model_digest": None, "runtime": None, "quantization": None,
+            "runtime_details": runtime_details,
+            "settings": {**settings_data, "think": config.think},
             "unavailable_evidence_count": packet["unavailable_evidence_count"],
-            "elapsed_s": elapsed, "first_visible_token_s": first_token,
-            "input_tokens": final.get("prompt_eval_count"), "output_tokens": tokens,
-            "done_reason": final.get("done_reason"),
-            "hit_output_limit": tokens is not None and tokens >= settings.output_tokens,
-            "load_duration_ns": final.get("load_duration"),
-            "tokens_per_second": tokens / (duration / 1e9) if tokens is not None and duration else None,
-            "model_resident_bytes": placement.get("size"), "model_vram_bytes": placement.get("size_vram"),
         }
         try:
-            parsed = json.loads("".join(pieces))
-        except (TypeError, ValueError) as exc:
-            reason = "truncated_json" if metrics["hit_output_limit"] else "invalid_json"
-            metrics["failure_reason"] = reason
-            message = (
-                "The model output was truncated before a complete investigation object was returned."
-                if reason == "truncated_json"
-                else "The model did not return a valid investigation object."
-            )
-            raise InvalidInvestigationResponse(message, metrics, reason=reason) from exc
-        try:
-            decision = validate_decision(parsed, packet)
-        except InvalidInvestigationResponse as exc:
-            reason = exc.reason or "schema_validation"
-            metrics["failure_reason"] = reason
-            raise InvalidInvestigationResponse(str(exc), metrics, reason=reason) from exc
-        return {"decision": decision, "metrics": metrics}
+            tags = self.metadata("/api/tags").get("models", [])
+            installed = next((row for row in tags if row.get("name") == model), None)
+            if not installed:
+                raise InvestigationError(f"The selected local model is not installed: {model}.")
+            digest = installed.get("digest", "").removeprefix("sha256:")
+            metrics["model_digest"] = digest
+            metrics["quantization"] = installed.get("details", {}).get("quantization_level")
+            if prefix and not digest.startswith(prefix):
+                raise InvestigationError(f"The local model digest for {model} differs from the benchmark pin.")
+            runtime = self.metadata("/api/version").get("version")
+            metrics["runtime"] = runtime
+            metrics["runtime_details"]["server_version"] = runtime
+            before = self.metadata("/api/ps").get("models", [])
+            was_loaded = any(item.get("name") == model for item in before)
+            metrics["was_loaded"] = was_loaded
+            metrics["runtime_details"]["model_loaded_before"] = was_loaded
+            prompt = json.dumps(packet, ensure_ascii=True, sort_keys=True)
+            payload = {
+                "model": model, "stream": True, "think": config.think, "format": schema(packet),
+                "options": settings_data, "keep_alive": "2m", "messages": [
+                    {"role": "system", "content": TEMPLATE},
+                    {"role": "user", "content": prompt},
+                ],
+            }
+            connection, response = self._request("/api/chat", payload)
+            pieces, final, size = [], {}, 0
+            try:
+                while line := response.readline(128_000):
+                    if len(line) >= 128_000 or time.monotonic() - started > settings.timeout:
+                        raise InvestigationError("Model response exceeded the investigation limit.")
+                    chunk = json.loads(line)
+                    if chunk.get("error"):
+                        raise InvestigationError("Local Ollama could not complete the investigation.")
+                    part = chunk.get("message", {}).get("content", "")
+                    if part:
+                        first_token = first_token if first_token is not None else time.monotonic() - started
+                        size += len(part)
+                        if size > 24_000:
+                            raise InvestigationError("Model response exceeded the investigation limit.")
+                        pieces.append(part)
+                    if chunk.get("done"):
+                        final = chunk
+                        break
+            except (OSError, ValueError, HTTPException, AttributeError, TypeError) as exc:
+                raise InvestigationError("Local Ollama returned an incomplete or invalid response.") from exc
+            finally:
+                connection.close()
+            if not final:
+                raise InvestigationError("Local Ollama did not finish the investigation.")
+            elapsed = time.monotonic() - started
+            placement = next((item for item in self.metadata("/api/ps").get("models", [])
+                              if item.get("name") == model), {})
+            tokens, duration = final.get("eval_count"), final.get("eval_duration")
+            runtime_details = {
+                "backend": config.runtime_backend,
+                "server_version": runtime,
+                "port": settings.port,
+                "model_loaded_before": was_loaded,
+                "load_duration_ns": final.get("load_duration"),
+                "done_reason": final.get("done_reason"),
+                "model_resident_bytes": placement.get("size"),
+                "model_vram_bytes": placement.get("size_vram"),
+            }
+            metrics.update({
+                "model": model, "model_digest": digest, "runtime": runtime,
+                "quantization": installed.get("details", {}).get("quantization_level"),
+                "prompt_version": config.prompt_config.prompt_version,
+                "input_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+                "settings": {**settings_data, "think": config.think}, "was_loaded": was_loaded,
+                "unavailable_evidence_count": packet["unavailable_evidence_count"],
+                "elapsed_s": elapsed, "first_visible_token_s": first_token,
+                "input_tokens": final.get("prompt_eval_count"), "output_tokens": tokens,
+                "done_reason": final.get("done_reason"),
+                "hit_output_limit": tokens is not None and tokens >= settings.output_tokens,
+                "load_duration_ns": final.get("load_duration"),
+                "tokens_per_second": tokens / (duration / 1e9) if tokens is not None and duration else None,
+                "model_resident_bytes": placement.get("size"), "model_vram_bytes": placement.get("size_vram"),
+                "runtime_details": runtime_details,
+            })
+            try:
+                parsed = json.loads("".join(pieces))
+            except (TypeError, ValueError) as exc:
+                reason = "truncated_json" if metrics["hit_output_limit"] else "invalid_json"
+                metrics["failure_reason"] = reason
+                message = (
+                    "The model output was truncated before a complete investigation object was returned."
+                    if reason == "truncated_json"
+                    else "The model did not return a valid investigation object."
+                )
+                raise InvalidInvestigationResponse(message, metrics, reason=reason) from exc
+            try:
+                decision = validate_decision(parsed, packet)
+            except InvalidInvestigationResponse as exc:
+                reason = exc.reason or "schema_validation"
+                metrics["failure_reason"] = reason
+                raise InvalidInvestigationResponse(str(exc), metrics, reason=reason) from exc
+            return {"decision": decision, "metrics": metrics}
+        except InvestigationError as exc:
+            exc.metrics = {**metrics, **exc.metrics}
+            raise

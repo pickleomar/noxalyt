@@ -15,6 +15,9 @@ import time
 
 from noxalyt.detection.time import parse_timestamp
 from noxalyt.paths import ROOT
+from noxalyt.serving import (
+    SERVING_REGISTRY_VERSION, VersionedServingAdapter, serving_config_for, serving_metadata_for,
+)
 from noxalyt.slm.evidence import build_packet
 from noxalyt.slm.investigate import (
     MODELS, NEXT_STEPS, VERDICTS, InferenceSettings, InvalidInvestigationResponse, InvestigationError, OllamaClient,
@@ -237,6 +240,10 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
     settings = getattr(client, "settings", None)
     if settings is not None:
         report["inference_settings"] = {"context": settings.context, "output_tokens": settings.output_tokens}
+    report["serving_registry_version"] = SERVING_REGISTRY_VERSION
+    report["serving_configs"] = {
+        model: serving_config_for(model, settings).report() for model in models if model in MODELS
+    }
     try:
         report["git_revision"] = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
@@ -253,6 +260,7 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
         writer.writerow(["case", "model", "kind", "claim", "evidence_ids", "supported_by_evidence"])
         for model in models:
             rows = []
+            config_metadata = serving_metadata_for(model, settings) if model in MODELS else {}
             for case, packet in packets:
                 gold_label = gold[case["id"]]["verdict"]
                 if gold_label not in VERDICTS:
@@ -271,6 +279,7 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
                     else:
                         with resources() as peaks:
                             result = client.investigate(model, packet)
+                        result["metrics"] = {**result.get("metrics", {}), **config_metadata}
                         result["metrics"].update(peaks)
                     row.update(result, predicted=result["decision"]["verdict"])
                     for claim in result["decision"]["claims"]:
@@ -285,8 +294,12 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
                     # distinguish it from a valid "insufficient_evidence".
                     failure_type = "validation" if isinstance(exc, InvalidInvestigationResponse) else "runtime"
                     failure_reason = exc.metrics.get("failure_reason")
-                    row.update(error=str(exc), failure_type=failure_type,
-                               metrics={"elapsed_s": time.monotonic() - started, **exc.metrics, **peaks})
+                    failure_metrics = {"elapsed_s": time.monotonic() - started, **exc.metrics, **peaks}
+                    if config_metadata:
+                        failure_metrics = {**failure_metrics, **config_metadata}
+                        for key in ("model_digest", "quantization", "runtime"):
+                            failure_metrics.setdefault(key, None)
+                    row.update(error=str(exc), failure_type=failure_type, metrics=failure_metrics)
                     if failure_reason:
                         row["failure_reason"] = failure_reason
                 raw.write(json.dumps(row) + "\n")
@@ -294,7 +307,10 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
                 rows.append(row)
                 print(f"{model} {case['id']}: {row.get('predicted', 'failed')}", flush=True)
             # At this point rows contains one result per case for this model.
-            report["models"][model] = summarize(rows)
+            summary = summarize(rows)
+            if model in MODELS:
+                summary["serving_config"] = report["serving_configs"][model]
+            report["models"][model] = summary
     (output / "summary.json").write_text(json.dumps(report, indent=2) + "\n")
     return report
 
@@ -315,7 +331,7 @@ def main():
     try:
         settings = InferenceSettings(context=args.context, output_tokens=args.output_tokens, port=args.port)
         report = run_benchmark(args.manifest, args.labels, args.output_dir, args.models,
-                               OllamaClient(settings), args.split)
+                               VersionedServingAdapter(OllamaClient(settings)), args.split)
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(str(error))
     for model, result in report["models"].items():

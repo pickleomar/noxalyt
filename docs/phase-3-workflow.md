@@ -1,10 +1,13 @@
 # Phase 3.1: stateful investigation workflow
 
 **Status:** the stateful workflow/checkpoint slice is implemented and verified.
-Read-only tool gateway enforcement (3.2), versioned SLM serving (3.3),
-inference experiments (3.4), and the full security matrix (3.5) remain for the
-next Phase 3 slices. The analyst API still defaults to `FakeWorkflowRunner`;
-the real deterministic workflow is injected explicitly for now.
+Read-only tool gateway enforcement (3.2) is documented in
+[`docs/agents.md`](agents.md) and integrated into the nodes. Versioned SLM
+serving (3.3) is implemented under `src/noxalyt/serving/` and documented in
+[`docs/slm-investigation.md`](slm-investigation.md). Inference experiments
+(3.4) and the full security matrix (3.5) remain for the next Phase 3 slices.
+The analyst API still defaults to `FakeWorkflowRunner`; the real deterministic
+workflow is injected explicitly for now.
 
 ## 1. Dependency decision
 
@@ -88,10 +91,12 @@ propose executable actions unless the runner is explicitly constructed with
 executing anything). Even then the only action is the existing `sandbox_noop`
 stub; the response node never executes actions.
 
-Threat-intelligence lookup is an injected read-only provider boundary in this
-slice. When no provider is configured, the node records an explicit
-`unavailable` trace and limitation instead of fabricating intelligence. Phase
-3.2 will supply the tool gateway implementation and enforcement.
+Threat-intelligence lookup and operational evidence search are injected
+read-only provider boundaries in this slice, and both are invoked only through
+`ReadOnlyToolGateway` with strict schemas, scoped permissions, call budgets,
+timeouts, and redacted traces. When no provider is configured, the nodes record
+explicit unavailable traces and limitations instead of fabricating results.
+See [`docs/agents.md`](agents.md) for the Phase 3.2 tool gateway contract.
 
 ### Checkpoint and resume semantics
 
@@ -122,9 +127,11 @@ only, leaving the last successful checkpoint available for recovery.
 
 ## 4. Data protection
 
-- Nodes do not read raw incident payloads or files. Triage/investigation use an
-  allow-listed alert summary (`alert_id`, `rule_id`, `triggered_at`, evidence
-  count) redacted with the shared `redact_text()` helper.
+- Nodes do not directly read raw incident payloads. The `evidence.search`
+  adapter re-verifies raw records and projects only allow-listed fields through
+  the existing safe evidence packet builder; triage/investigation metadata uses
+  an allow-listed alert summary (`alert_id`, `rule_id`, `triggered_at`,
+  evidence count) redacted with the shared `redact_text()` helper.
 - Checkpoint state does not contain raw evidence references, alert usernames,
   source IPs, request/response bodies, file contents, SQL text, credentials, or
   flag values; the case snapshot is represented only by its SHA-256 hash.
@@ -178,9 +185,9 @@ Coverage added:
 
 ## 7. Remaining Phase 3 work
 
-The next slices add the read-only tool gateway with argument schemas, scoped
-permissions, call limits/timeouts, and redacted audit trails; versioned SLM
-serving with prompt/config registries and structured output validation; then
-reproducible inference comparisons on the frozen splits/projections. Do not
-treat the deterministic nodes as model-backed investigation until those slices
-are implemented and evaluated.
+Versioned SLM serving (3.3) is implemented under `src/noxalyt/serving/` and
+documented in [`docs/slm-investigation.md`](slm-investigation.md). The next
+slices add reproducible inference comparisons on the frozen splits/projections
+(3.4) and the full prompt-injection/tool-boundary security matrix (3.5). Do
+not treat the deterministic workflow nodes as model-backed investigation
+until those slices are implemented and evaluated.

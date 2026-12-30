@@ -1,0 +1,5 @@
+# Optional inference server for Linux x86_64, Python 3.14 and NVIDIA CUDA 12.9.
+# Install with uv pip install --python .venv-vllm/bin/python --torch-backend=cu129 -r requirements-vllm.txt
+vllm @ https://github.com/vllm-project/vllm/releases/download/v0.20.0/vllm-0.20.0+cu129-cp38-abi3-manylinux_2_31_x86_64.whl
+torch==2.11.0+cu129
+transformers==4.57.6

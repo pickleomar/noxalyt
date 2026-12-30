@@ -173,3 +173,8 @@ class AnalystApiTests(unittest.TestCase):
         self.assertEqual(reopened[0]["state"], "complete")
         self.assertEqual(reopened[0]["result"]["decision"]["verdict"], "review")
         self.assertEqual(reopened[0]["result"]["decision"]["next_step"], "request_analyst_review")
+        metrics = reopened[0]["result"]["metrics"]
+        self.assertEqual(metrics["model_alias"], "mist")
+        self.assertEqual(metrics["model_config_id"], "model:mist:v1")
+        self.assertEqual(metrics["runtime_backend"], "ollama")
+        self.assertTrue(metrics["serving_config_id"].startswith("serving:ollama:mist:"))
