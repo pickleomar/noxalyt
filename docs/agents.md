@@ -2,9 +2,11 @@
 
 **Status:** Phase 3.2 read-only tool gateway is implemented and verified.
 Versioned SLM serving (3.3) is implemented under `src/noxalyt/serving/` and
-documented in [`docs/slm-investigation.md`](slm-investigation.md); inference
-comparisons (3.4) and the full agent/LLM security matrix (3.5) remain for
-later Phase 3 slices. The analyst API still defaults to `FakeWorkflowRunner`;
+documented in [`docs/slm-investigation.md`](slm-investigation.md); Phase 3.4
+inference comparisons and optimization scope decisions are documented in
+[`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md).
+The full agent/LLM security matrix (3.5) remains for the next Phase 3 slice.
+The analyst API still defaults to `FakeWorkflowRunner`;
 `StatefulWorkflowRunner` is injected explicitly and now runs every read-only
 tool call through the gateway.
 

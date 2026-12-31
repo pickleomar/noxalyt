@@ -7,8 +7,8 @@ and can be reopened. Shadow mode remains read-only.
 The investigator verifies cited raw lines against the evidence index. Its
 input contains selected event facts and case-local aliases for account,
 session, IP, network and request identifiers. It excludes raw log text,
-paths, tokens, cookies and passwords. It sends the packet only to the local
-Ollama socket. It validates the verdict, next step and cited IDs against the
+paths, tokens, cookies and passwords. It defaults to local Ollama. [Serving profiles](serving-profiles.md)
+can select local vLLM or an offline fake. It validates the verdict, next step and cited IDs against the
 packet. A valid citation still needs analyst review for semantic support.
 The model cannot call tools or execute actions.
 
@@ -81,10 +81,13 @@ result = adapter.investigate("qwen", packet)
 print(adapter.describe("phi"))
 ```
 
-The analyst API uses the adapter when running saved-case investigations. vLLM
-is not integrated in this slice; `runtime_backend` is currently always `ollama`
-and no unexecuted backend or optimization claim is recorded. Inference
-comparisons and backend experiments remain Phase 3.4 work.
+The analyst API uses the adapter when running saved-case investigations and
+can select Ollama, local vLLM or the offline fake through a serving profile.
+The matched Phase 3.4 protocol uses the same MiST Q4_K_M GGUF artifact with a
+4096-token context and 512 output tokens on both engines; 3072 is diagnostic
+because frozen benchmark packets exceed that budget. Matched baselines,
+optimization ablations, unrun scope decisions, and limitations are recorded in
+[Phase 3.4 inference optimization](phase-3.4-inference-optimization.md).
 
 ## Open the dashboard
 

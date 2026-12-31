@@ -1,0 +1,14 @@
+{
+  "provider": "vllm",
+  "alias": "mist",
+  "served_model": "~/models/vllm/mist-8b.gguf",
+  "quantization": "Q4_K_M",
+  "artifact_sha256": "ad16d6d90d1ebcd29f68d3a1315d704789fcf06b8a0ef67b6ca210fe55bc1b3c",
+  "context": 3072,
+  "output_tokens": 512,
+  "timeout": 120,
+  "max_num_batched_tokens": 1024,
+  "max_num_seqs": 1,
+  "gpu_memory_utilization": 0.94,
+  "enforce_eager": true
+}

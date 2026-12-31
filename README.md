@@ -77,9 +77,13 @@ traces, see [Phase 3 agents and tool gateway](docs/agents.md).
 For local model setup, versioned model/prompt/serving configuration IDs, and
 the paired 8B pilot, see [SLM investigation and evaluation](docs/slm-investigation.md).
 
-## Optional vLLM feasibility check
+For matched Ollama/vLLM baselines, inference optimization ablations, scope
+decisions, and limitations, see [Phase 3.4 inference optimization](docs/phase-3.4-inference-optimization.md).
 
-The analyst console and benchmark use Ollama. Run this independent inference
+## Optional vLLM serving
+
+The console and benchmark default to Ollama. See [serving profiles](docs/serving-profiles.md)
+for provider selection, token checks and concurrent measurement. Run this independent inference
 server to test vLLM on Linux x86_64 with an NVIDIA GPU and a driver compatible
 with the CUDA 12.9 build. Use [uv](https://docs.astral.sh/uv/getting-started/installation/)
 from the repository root. Each checkout gets its own ignored `.venv-vllm/`.
@@ -94,20 +98,23 @@ uv pip check --python .venv-vllm/bin/python
 .venv-vllm/bin/python -c 'import torch; print(torch.version.cuda, torch.cuda.get_device_name(0))'
 ```
 
-Start a small test model on localhost. The first launch downloads its weights
-from Hugging Face. The model and memory settings are for a startup check.
+For the matched 4096 profile, supply an existing compatible MiST GGUF file
+at `~/models/vllm/mist-8b.gguf` and verify packet budgets with
+`experiments/inference/preflight.py`. Start the service separately if needed.
 
 ```sh
-.venv-vllm/bin/vllm serve Qwen/Qwen2.5-0.5B-Instruct \
-  --host 127.0.0.1 --port 8002 --dtype half --max-model-len 2048 \
-  --gpu-memory-utilization 0.70 --max-num-seqs 1 --enforce-eager
+.venv-vllm/bin/vllm serve ~/models/vllm/mist-8b.gguf \
+  --served-model-name mist-8b --host 127.0.0.1 --port 8002 \
+  --max-model-len 4096 --max-num-batched-tokens 512 \
+  --max-num-seqs 1 --gpu-memory-utilization 0.96 --enforce-eager
 ```
 
-Once startup completes, run this in another terminal and check
-`choices[0].message.content` for a generated reply. Stop the server with Ctrl+C.
+On this 6 GiB GPU, `0.94` leaves only 0.47 GiB for KV cache, below the
+0.56 GiB required for a 4096-token context. `0.97` with 1024 batched tokens
+started but ran out of GPU memory on the first chat completion; `0.96` with
+512 batched tokens leaves runtime headroom and passes the 4096 preflight for
+both frozen benchmarks.
 
-```sh
-curl -fsS http://127.0.0.1:8002/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"Qwen/Qwen2.5-0.5B-Instruct","messages":[{"role":"user","content":"Reply with OK."}],"temperature":0,"max_tokens":16}'
-```
+The 3072 profiles are diagnostic only: tokenizer preflight found frozen
+benchmark packets that require up to 3684 tokens including the 512-token
+output reserve. Do not truncate evidence to fit 3072.

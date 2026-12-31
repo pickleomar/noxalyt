@@ -207,22 +207,29 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
             retrieval_service = create_retrieval_service_from_env()
         elif backend != "fake":
             raise ValueError("NOXALYT_RETRIEVAL_BACKEND must be fake or local")
+    profile_path = os.environ.get("NOXALYT_SERVING_PROFILE")
+    if profile_path and slm_client is None:
+        from noxalyt.agents.runner import StatefulWorkflowRunner
+        from noxalyt.serving.providers import create_client, load_profile
+
+        profile = load_profile(profile_path)
+        model = profile.alias
+        client = create_client(profile)
+        if workflow_runner is None:
+            workflow_runner = StatefulWorkflowRunner(store, evidence_root=evidence_root, inference=client)
+    else:
+        model = os.environ.get("NOXALYT_SLM_MODEL", "mist")
+        if model not in DASHBOARD_MODELS:
+            raise ValueError("The dashboard SLM must be mist or qwen-small.")
+        port = int(os.environ.get("NOXALYT_OLLAMA_PORT", "11434"))
+        client = VersionedServingAdapter(slm_client or OllamaClient(InferenceSettings(port=port)))
     app.include_router(create_foundation_router(
         database, state_store=store, retrieval_service=retrieval_service,
         workflow_runner=workflow_runner, approval_gate=approval_gate,
         sandbox_executor=sandbox_executor,
     ))
 
-    model = os.environ.get("NOXALYT_SLM_MODEL", "mist")
-    if model not in DASHBOARD_MODELS:
-        raise ValueError("The dashboard SLM must be mist or qwen-small.")
-    port = int(os.environ.get("NOXALYT_OLLAMA_PORT", "11434"))
-    jobs = InvestigationJobs(
-        database,
-        VersionedServingAdapter(slm_client or OllamaClient(InferenceSettings(port=port))),
-        model,
-        evidence_root,
-    )
+    jobs = InvestigationJobs(database, client, model, evidence_root)
 
     def lookup(records, item_id, label):
         if item_id not in records:

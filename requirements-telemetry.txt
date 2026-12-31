@@ -1,0 +1,2 @@
+# Optional GPU 0 telemetry for the benchmark process (no PyTorch dependency).
+nvidia-ml-py==13.620.70

@@ -21,6 +21,7 @@ from noxalyt.agents.state import (
 )
 from noxalyt.contracts import InvestigationResult, WorkflowConfig
 from noxalyt.retrieval.service import RetrievalService
+from noxalyt.serving import VersionedServingAdapter
 from noxalyt.state.store import SqliteStateStore
 from noxalyt.tools.adapters import VerifiedEvidenceSearch
 from noxalyt.tools.gateway import (
@@ -48,6 +49,7 @@ class StatefulWorkflowRunner:
         state_store: SqliteStateStore,
         *,
         propose_action: bool = False,
+        inference: VersionedServingAdapter | None = None,
         threat_intel_lookup: ThreatIntelLookup | None = None,
         evidence_search_provider: EvidenceSearchProvider | None = None,
         evidence_root: str | Path | None = None,
@@ -65,6 +67,9 @@ class StatefulWorkflowRunner:
             raise ValueError("evidence_search_provider must be callable")
         if tool_policy is not None and not isinstance(tool_policy, ToolPolicy):
             raise ValueError("tool_policy must be a ToolPolicy")
+        self.inference = inference
+        if inference and (not inference.profile or inference.settings.timeout >= lock_ttl_seconds):
+            raise ValueError("Workflow inference requires a profile and timeout below the run lease")
         self.state_store = state_store
         self.propose_action = propose_action
         self.threat_intel_lookup = threat_intel_lookup
@@ -75,14 +80,19 @@ class StatefulWorkflowRunner:
         self.lock_ttl_seconds = lock_ttl_seconds
         self.engine_name = "langgraph" if LANGGRAPH_AVAILABLE else "sequential-fallback"
 
-    @staticmethod
-    def _validate_config(config: WorkflowConfig) -> dict[str, Any]:
+    def _validate_config(self, config: WorkflowConfig) -> dict[str, Any]:
         if not isinstance(config, WorkflowConfig):
             raise ValueError("config must be a WorkflowConfig")
         if config.retrieval_mode not in VALID_RETRIEVAL_MODES:
             raise ValueError(f"unsupported retrieval mode: {config.retrieval_mode}")
         if config.agent_mode not in VALID_AGENT_MODES:
             raise ValueError(f"unsupported agent mode: {config.agent_mode}")
+        if self.inference:
+            profile = self.inference.profile
+            expected = self.inference.config(profile.alias)
+            if (config.model != profile.alias or config.prompt_version != expected.prompt_config.prompt_version
+                    or config.serving_config_id != expected.serving_config_id):
+                raise ValueError("Workflow configuration differs from deployed inference profile")
         return config_to_dict(config)
 
     def _evidence_provider_for_case(
@@ -115,7 +125,7 @@ class StatefulWorkflowRunner:
             allowed_evidence_ids=state.get("evidence_ids", []),
             initial_traces=state.get("tool_traces", []),
         )
-        return NodeDependencies(gateway=gateway, propose_action=self.propose_action)
+        return NodeDependencies(gateway=gateway, propose_action=self.propose_action, inference=self.inference)
 
     def start(
         self,
@@ -131,6 +141,8 @@ class StatefulWorkflowRunner:
         config_data = self._validate_config(config)
         run_id = str(uuid4())
         state = new_workflow_state(run_id, case_id, config, case)
+        if self.inference:
+            state["inference_profile"] = self.inference.profile.fingerprint
         evidence_provider = self._evidence_provider_for_case(case)
         owner = f"runner:{uuid4()}"
         if not self.state_store.acquire_run_lock(run_id, owner, ttl_seconds=self.lock_ttl_seconds):
@@ -183,6 +195,8 @@ class StatefulWorkflowRunner:
         if state.get("config") != config_data:
             raise ValueError("workflow checkpoint config mismatch")
         self._validate_config(config_from_dict(config_data))
+        if state.get("inference_profile") != (self.inference.profile.fingerprint if self.inference else None):
+            raise ValueError("Workflow inference profile changed")
         snapshot_hash = case_snapshot_sha256(case)
         if snapshot_hash != checkpoint.get("case_snapshot_sha256") or snapshot_hash != state.get(
             "case_snapshot_sha256"

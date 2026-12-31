@@ -4,8 +4,10 @@
 Read-only tool gateway enforcement (3.2) is documented in
 [`docs/agents.md`](agents.md) and integrated into the nodes. Versioned SLM
 serving (3.3) is implemented under `src/noxalyt/serving/` and documented in
-[`docs/slm-investigation.md`](slm-investigation.md). Inference experiments
-(3.4) and the full security matrix (3.5) remain for the next Phase 3 slices.
+[`docs/slm-investigation.md`](slm-investigation.md). Phase 3.4 inference
+optimization experiments are documented in
+[`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md);
+the full security matrix (3.5) remains for the next Phase 3 slice.
 The analyst API still defaults to `FakeWorkflowRunner`; the real deterministic
 workflow is injected explicitly for now.
 
@@ -186,8 +188,10 @@ Coverage added:
 ## 7. Remaining Phase 3 work
 
 Versioned SLM serving (3.3) is implemented under `src/noxalyt/serving/` and
-documented in [`docs/slm-investigation.md`](slm-investigation.md). The next
-slices add reproducible inference comparisons on the frozen splits/projections
-(3.4) and the full prompt-injection/tool-boundary security matrix (3.5). Do
-not treat the deterministic workflow nodes as model-backed investigation
-until those slices are implemented and evaluated.
+documented in [`docs/slm-investigation.md`](slm-investigation.md). Phase 3.4
+inference optimization experiments and their scope decisions are documented in
+[`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md).
+The next slice adds the full prompt-injection/tool-boundary security matrix
+(3.5) and the Phase 3 completion summary. Do not treat the deterministic
+workflow nodes as model-backed investigation until those slices are implemented
+and evaluated; full six-node workflow latency also remains unmeasured.

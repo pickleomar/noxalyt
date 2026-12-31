@@ -233,6 +233,8 @@ class OllamaClient:
                     {"role": "user", "content": prompt},
                 ],
             }
+            inference_start = time.monotonic()
+            last_visible = None
             connection, response = self._request("/api/chat", payload)
             pieces, final, size = [], {}, 0
             try:
@@ -244,7 +246,8 @@ class OllamaClient:
                         raise InvestigationError("Local Ollama could not complete the investigation.")
                     part = chunk.get("message", {}).get("content", "")
                     if part:
-                        first_token = first_token if first_token is not None else time.monotonic() - started
+                        last_visible = time.monotonic() - started
+                        first_token = first_token if first_token is not None else last_visible
                         size += len(part)
                         if size > 24_000:
                             raise InvestigationError("Model response exceeded the investigation limit.")
@@ -259,6 +262,7 @@ class OllamaClient:
             if not final:
                 raise InvestigationError("Local Ollama did not finish the investigation.")
             elapsed = time.monotonic() - started
+            inference_s = time.monotonic() - inference_start
             placement = next((item for item in self.metadata("/api/ps").get("models", [])
                               if item.get("name") == model), {})
             tokens, duration = final.get("eval_count"), final.get("eval_duration")
@@ -280,6 +284,14 @@ class OllamaClient:
                 "settings": {**settings_data, "think": config.think}, "was_loaded": was_loaded,
                 "unavailable_evidence_count": packet["unavailable_evidence_count"],
                 "elapsed_s": elapsed, "first_visible_token_s": first_token,
+                "inference_s": inference_s,
+                "inference_first_visible_s": first_token - (inference_start - started)
+                    if first_token is not None else None,
+                "visible_tpot_s": (last_visible - first_token) / (tokens - 1)
+                    if first_token is not None and tokens and tokens > 1 else None,
+                "effective_tokens_per_second": tokens / inference_s if tokens and inference_s else None,
+                "prefill_duration_ns": final.get("prompt_eval_duration"),
+                "decode_duration_ns": duration,
                 "input_tokens": final.get("prompt_eval_count"), "output_tokens": tokens,
                 "done_reason": final.get("done_reason"),
                 "hit_output_limit": tokens is not None and tokens >= settings.output_tokens,
