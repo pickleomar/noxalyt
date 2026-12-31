@@ -7,7 +7,9 @@ serving (3.3) is implemented under `src/noxalyt/serving/` and documented in
 [`docs/slm-investigation.md`](slm-investigation.md). Phase 3.4 inference
 optimization experiments are documented in
 [`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md);
-the full security matrix (3.5) remains for the next Phase 3 slice.
+the full security matrix (3.5) is documented in
+[`docs/phase-3.5-agent-security.md`](phase-3.5-agent-security.md), and the
+Phase 3 completion summary is [`docs/phase-3-completion.md`](phase-3-completion.md).
 The analyst API still defaults to `FakeWorkflowRunner`; the real deterministic
 workflow is injected explicitly for now.
 
@@ -185,13 +187,15 @@ Coverage added:
 - `tests/test_foundation.py` — updated migration-version assertion to cover
   schema migrations 1 and 2.
 
-## 7. Remaining Phase 3 work
+## 7. Later Phase 3 slices and remaining caveats
 
 Versioned SLM serving (3.3) is implemented under `src/noxalyt/serving/` and
 documented in [`docs/slm-investigation.md`](slm-investigation.md). Phase 3.4
 inference optimization experiments and their scope decisions are documented in
 [`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md).
-The next slice adds the full prompt-injection/tool-boundary security matrix
-(3.5) and the Phase 3 completion summary. Do not treat the deterministic
-workflow nodes as model-backed investigation until those slices are implemented
-and evaluated; full six-node workflow latency also remains unmeasured.
+Phase 3.5 agent/LLM security tests are recorded in
+[`docs/phase-3.5-agent-security.md`](phase-3.5-agent-security.md), and the
+Phase 3 completion summary is [`docs/phase-3-completion.md`](phase-3-completion.md).
+The workflow nodes remain deterministic with optional evidence-only model
+advice; full six-node end-to-end live workflow latency and live-model
+attack-success rates remain unmeasured.

@@ -37,16 +37,25 @@ the model, prompt, and serving configuration IDs explicit for every run:
 | Alias | Ollama tag | Model config ID | Digest pin |
 |---|---|---|---|
 | `mist` | `hf.co/mradermacher/MiST-8B-GGUF:Q4_K_M` | `model:mist:v1` | `7d3861529b46` |
+| `qwen3-base` | `hf.co/mradermacher/Qwen3-8B-Base-GGUF:Q4_K_M` | `model:qwen3-base:v1` | not pinned |
 | `qwen-modified` | `huihui_ai/qwen3-abliterated:8b` | `model:qwen-modified:v1` | `543f9deff86d` |
 | `qwen` | `qwen3:8b` | `model:qwen:v1` | not pinned |
 | `phi` | `phi4-mini:3.8b-q4_K_M` | `model:phi:v1` | not pinned |
 | `qwen-small` | `qwen3.5:4b` | `model:qwen-small:v1` | not pinned |
 
 `qwen-modified` is the abliterated no-guardrail comparator, not a stock
-Qwen3-8B-Base checkpoint. The existing alias names are preserved for the
-frozen benchmark runs; `qwen` and `phi` remain available for stock-alias
-experiments. The adapter also accepts an exact Ollama tag and resolves it to
-its canonical alias.
+Qwen3-8B-Base checkpoint. `qwen3-base` is the Qwen3-8B-Base checkpoint used for
+the executed MiST base-vs-adapted vLLM arm; the vLLM profile pins its GGUF
+artifact SHA-256, while the default Ollama tag is not digest-pinned and is not
+exposed in the dashboard. The base arm tied MiST on ENPCS dev/replay (63.6%
+accuracy, same valid-case verdicts) but scored 13.3% vs 37.8% on Market-lab
+dev/replay with all valid responses `routine`; see
+[Phase 3.4 inference optimization](phase-3.4-inference-optimization.md). The
+comparison is base versus fully adapted MiST-8B-DPO, not a single-stage
+ablation, and does not establish held-out generalization.
+The existing alias names are preserved for the frozen benchmark runs; `qwen`
+and `phi` remain available for stock-alias experiments. The adapter also
+accepts an exact Ollama tag and resolves it to its canonical alias.
 
 - **Prompt config:** `prompt:case-investigation-v4` (`prompt_version:
   case-investigation-v4`) with the SHA-256 of the prompt template. The prompt
@@ -178,10 +187,10 @@ python3 -m unittest tests.test_serving -v
 # 7 tests OK
 
 python3 -m unittest discover -s tests
-# 120 tests OK, 3 optional skipped
+# 140 tests OK, 2 optional skipped (current suite after Phase 3.5)
 
 .venv/bin/python -m unittest discover -s apps/api/tests
-# 14 tests OK
+# 15 tests OK
 ```
 
 The serving tests cover registry coverage for all model aliases, deterministic
