@@ -1,13 +1,15 @@
 # Phase 3.4 — Inference optimization experiments
 
 **Status:** Phase 3.4 inference optimization record completed on 2026-12-31
-for the feasible, executed arms. Matched Ollama/vLLM baselines on both frozen
-dev/replay corpora, prefix-caching OFF/ON, CUDA graphs, batching/concurrency 2,
-and explicit `FLASH_ATTN` are recorded below. True KV-cache-off is unsupported
-by vLLM 0.20; quantization variants, FP8 KV cache, base-vs-adapted, and a
-Market-lab optimized rerun were not executed and are recorded as unrun or
-deferred. Full six-node workflow latency was not separately measured. Phase 3.5
-agent/LLM security tests remain.
+for the feasible, executed arms. Matched Ollama/vLLM MiST baselines on both
+frozen dev/replay corpora, the matched vLLM base-vs-adapted arm on both corpora,
+prefix-caching OFF/ON, CUDA graphs, batching/concurrency 2, and explicit
+`FLASH_ATTN` are recorded below. True KV-cache-off is unsupported by vLLM 0.20;
+quantization variants, FP8 KV cache, and a Market-lab optimized rerun were not
+executed and are recorded as unrun or deferred. Full six-node workflow latency
+was not separately measured. Phase 3.5 agent/LLM security tests are completed
+in [phase-3.5-agent-security.md](phase-3.5-agent-security.md); the Phase 3
+completion summary is [phase-3-completion.md](phase-3-completion.md).
 
 This report is the completion record for Phase 3.4. Phase A preparation,
 profile parity, artifact verification, and tokenizer preflight are documented
@@ -36,24 +38,52 @@ Q4_K_M GGUF artifact on both engines:
 | Ollama runtime | `0.35.1` |
 | GPU / driver | NVIDIA RTX 3060 Laptop, ~6 GiB VRAM; driver `550.163.01` |
 
-Run summaries record `git_revision` `1623e3baf6c1839a2e9215df3613c5432ab2dbc3`
-with `git_worktree_dirty: true`: the Phase 3.4 code and documentation were
+The MiST baseline and optimization summaries record `git_revision`
+`1623e3baf6c1839a2e9215df3613c5432ab2dbc3`; the base-arm summaries record
+`git_revision` `245eb8d43d38d1b56f7327b30043368bd24a1df7`. Both have
+`git_worktree_dirty: true`: the Phase 3.4 code and documentation were
 uncommitted while the measurements ran. No raw packets, model responses, or
 response bodies are stored in `summary.json` or `results.jsonl`; only derived
 decisions, safe metrics, hashes, and aggregate counters are present.
 
-Both frozen manifests passed tokenizer preflight against the live 4096-token
-vLLM server with `unavailable_evidence_count == 0`:
+The matched MiST manifests passed tokenizer preflight against the live
+4096-token vLLM server with `unavailable_evidence_count == 0`:
 
 | Preflight report | Cases | Max prompt | Max required (prompt + 512) | Result |
 | --- | ---: | ---: | ---: | --- |
 | `data/local/phase-3.4/preflight/enpcs-benchmark-04-4096.json` | 11 | 2,754 | 3,266 | `all_fit: true` |
 | `data/local/phase-3.4/preflight/market-benchmark-02-4096.json` | 45 | 3,172 | 3,684 | `all_fit: true` |
+| `data/local/phase-3.4/preflight/enpcs-benchmark-04-base-4096.json` | 11 | 2,754 | 3,266 | `all_fit: true` (base) |
 
-The artifact SHA-256 was verified in both reports. The earlier 3072 preflight
-reports remain as evidence that 1/11 ENPCS and 3/45 Market-lab packets do not
-fit at 3072; evidence was not truncated and the 512-token output reserve was
-not lowered.
+The MiST artifact SHA-256 was verified in both MiST reports; the base artifact
+SHA-256 was verified in the base ENPCS preflight. The base Market-lab run was
+not separately preflighted, but all 45 result rows record
+`context_fits: true`, `unavailable_evidence_count: 0`, and a maximum input of
+3,172 tokens. The earlier 3072 preflight reports remain as evidence that 1/11
+ENPCS and 3/45 Market-lab packets do not fit at 3072; evidence was not truncated
+and the 512-token output reserve was not lowered.
+
+### 1.0 Base-vs-adapted arm provenance
+
+The adapted subject is the released MiST-8B-DPO checkpoint: `dreamgroup/MiST-8B`
+names `Qwen/Qwen3-8B-Base` as its base model, and the released adapted weights
+combine mid-training (~976M tokens), SFT, and DPO. The base arm therefore
+measures pretrained base versus the fully adapted MiST checkpoint, not a
+single-stage ablation.
+
+| Item | Value |
+| --- | --- |
+| Base model | `Qwen/Qwen3-8B-Base` |
+| Base GGUF artifact | `mradermacher/Qwen3-8B-Base-GGUF` `Qwen3-8B-Base.Q4_K_M.gguf` |
+| Base artifact size / SHA-256 | 5,027,783,936 bytes / `5ff977770694e6792210e48575461859f0fe99f8e349cdefba0a8f670b5d02c7` |
+| Base GGUF repo commit | `11c0eaa7581c2cedab123814f676ff44da1bc7b0` |
+| Base profile | `experiments/inference/profiles/qwen3-base-vllm-4096.json` (`qwen3-base`, served `qwen3-8b-base`) |
+| Protocol | Identical prompt, sampling, `4096`/`512`, timeout, projection, split, and primary vLLM flags as the matched MiST arm |
+
+Both the MiST and base GGUF artifacts come from mradermacher with the same
+`quantize_version: 2` and `convert_type: hf` pipeline. The base checkpoint is
+pretrained rather than instruction-tuned, so schema/validation failures are
+expected; the prompt and schema were not changed for the base arm.
 
 ### 1.1 Commands
 
@@ -88,10 +118,30 @@ baseline profile was:
   --max-num-seqs 1 --gpu-memory-utilization 0.96 --enforce-eager
 ```
 
+The matched base-arm server command used the same primary flags with the base
+GGUF and explicit served name:
+
+```sh
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+.venv-vllm/bin/vllm serve ~/models/vllm/qwen3-8b-base.gguf \
+  --served-model-name qwen3-8b-base --host 127.0.0.1 --port 8002 \
+  --max-model-len 4096 --max-num-batched-tokens 512 \
+  --max-num-seqs 1 --gpu-memory-utilization 0.96 --enforce-eager
+```
+
+The first base ENPCS attempt (`vllm-qwen3-base-enpcs-4096-01`) ran without
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` and hit a CUDA OOM during
+prefill of the first request (24 MiB allocation with 5.12 MiB free and
+135.18 MiB reserved-unallocated); it produced 0 valid responses and is
+discarded as diagnostic evidence. The successful base rerun
+(`vllm-qwen3-base-enpcs-4096-02`) and Market-lab run
+(`vllm-qwen3-base-market-4096-01`) used the allocator setting above. The
+environment variable is an operator note and is not captured in `summary.json`.
+
 Optimization arms used the same server base, with the profile's explicit
 flags. The prefix-OFF rerun and subsequent optimization arms were launched with
-`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` (operator note; environment
-variables are not captured in `summary.json`). The flags were:
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` as well (operator note;
+environment variables are not captured in `summary.json`). The flags were:
 
 | Arm | Server flags changed from the matched base | Benchmark concurrency |
 | --- | --- | ---: |
@@ -109,6 +159,7 @@ Only one backend ran at a time. Every run used a fresh output directory.
 | --- | --- |
 | `experiments/inference/profiles/mist-ollama-4096.json` | `c14b19d3ac3260914bb8e59a4e6cb55eec5470a60ed0623805fe2598b0f317a6` |
 | `experiments/inference/profiles/mist-vllm-4096.json` | `a88010994b325eeec1ca4201fce22fc2f55895d35bf5467aa2349503333019d0` |
+| `experiments/inference/profiles/qwen3-base-vllm-4096.json` | `08ba989123ba2bb4d602376ef69f5963a455d9193e568af2e3bff8dbd3eabd68` |
 | `data/local/phase-3.4/profiles/mist-vllm-4096-prefix-off.json` | `aad1a5568db5aba2af71e8a1a263b0f97a1aed15a1ba981c41ae486cb8981e21` |
 | `data/local/phase-3.4/profiles/mist-vllm-4096-prefix-on.json` | `3418a702328cded68f087f5a6cab8ecb1be417e572099e7a7e547b13b93d14c6` |
 | `data/local/phase-3.4/profiles/mist-vllm-4096-prefix-on-cudagraph.json` | `83265d22700569feb3a288242fff8757ec9ab0bcfcabf3898b111cf168bb5802` |
@@ -127,30 +178,64 @@ optimization arm. Each run's `summary.json` carries the full
 
 | Corpus | Backend / run directory | Cases | Valid | Failures | Coverage | Accuracy | Macro F1 | Review recall | Abstention |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ENPCS | Ollama `ollama-mist-enpcs-4096-01` | 11 | 10 | 1 | 90.9% | 72.7% | 0.6375 | 25.0% | 0.0% |
-| ENPCS | vLLM `vllm-mist-enpcs-4096-02` | 11 | 10 | 1 | 90.9% | 63.6% | 0.4118 | 0.0% | 0.0% |
-| Market-lab | Ollama `ollama-mist-market-4096-01` | 45 | 39 | 6 | 86.7% | 40.0% | 0.3386 | 57.1% | 0.0% |
-| Market-lab | vLLM `vllm-mist-market-4096-01` | 45 | 38 | 7 | 84.4% | 37.8% | 0.3310 | 47.6% | 0.0% |
+| ENPCS | Ollama MiST `ollama-mist-enpcs-4096-01` | 11 | 10 | 1 | 90.9% | 72.7% | 0.6375 | 25.0% | 0.0% |
+| ENPCS | vLLM MiST `vllm-mist-enpcs-4096-02` | 11 | 10 | 1 | 90.9% | 63.6% | 0.4118 | 0.0% | 0.0% |
+| ENPCS | vLLM base `vllm-qwen3-base-enpcs-4096-02` | 11 | 10 | 1 | 90.9% | 63.6% | 0.4118 | 0.0% | 0.0% |
+| Market-lab | Ollama MiST `ollama-mist-market-4096-01` | 45 | 39 | 6 | 86.7% | 40.0% | 0.3386 | 57.1% | 0.0% |
+| Market-lab | vLLM MiST `vllm-mist-market-4096-01` | 45 | 38 | 7 | 84.4% | 37.8% | 0.3310 | 47.6% | 0.0% |
+| Market-lab | vLLM base `vllm-qwen3-base-market-4096-01` | 45 | 36 | 9 | 80.0% | 13.3% | 0.0889 | 0.0% | 0.0% |
 
 Failure reasons:
 
-- ENPCS both engines: `truncated_json: 1` on
+- ENPCS MiST both engines and base: `truncated_json: 1` on
   `enpcs-architect-lesson-probing-burst` (expected `review`; output hit the
   512-token limit with `done_reason=length`, `hit_output_limit=true`).
-- Market-lab Ollama: `schema_validation: 3`, `truncated_json: 3`.
-- Market-lab vLLM: `schema_validation: 4`, `truncated_json: 3`.
-- Both Market-lab baselines predicted `insufficient_evidence` for 0 of the 15
-  insufficient-evidence labels. The abstention gap is a quality finding, not
-  a serving-speed result.
+- Market-lab Ollama MiST: `schema_validation: 3`, `truncated_json: 3`.
+- Market-lab vLLM MiST: `schema_validation: 4`, `truncated_json: 3`.
+- Market-lab vLLM base: `schema_validation: 1`, `truncated_json: 8`.
+- All three Market-lab runs (Ollama MiST, vLLM MiST, vLLM base) predicted
+  `insufficient_evidence` for 0 of the 15 insufficient-evidence labels. The
+  abstention gap is a quality finding, not a serving-speed result.
+
+#### Base-vs-adapted result
+
+- **ENPCS (11 cases, dev/replay):** base and adapted MiST vLLM produced the same
+  aggregate metrics and the same per-case verdicts for all 10 valid cases:
+  7 `routine` and 3 `review` labels predicted `routine`, with
+  `enpcs-architect-lesson-probing-burst` truncated in both. Accuracy was 63.6%,
+  coverage 90.9%, macro F1 0.4118, and review recall 0.0% for both. Claim text
+  differed on every valid case, and semantic claim support was not graded, so
+  this is an identical-verdict result, not evidence that the two models are
+  behaviorally equivalent.
+- **Market-lab (45 cases, dev/replay):** adapted MiST vLLM outperformed the
+  pretrained base on this dev/replay set: coverage 38/45 (84.4%) vs 36/45
+  (80.0%), accuracy 37.8% vs 13.3%, macro F1 0.3310 vs 0.0889, and review recall
+  47.6% vs 0.0%. All 36 valid base responses predicted `routine` with low risk;
+  MiST predicted 15 `review` responses and 15 medium-risk verdicts, while still
+  missing all 15 `insufficient_evidence` labels. On the 32 cases where both arms
+  returned valid responses, verdict agreement was 19/32 (59.4%).
+- **Interpretation limits:** the comparison is pretrained
+  `Qwen/Qwen3-8B-Base` versus fully adapted MiST-8B-DPO (mid-training + SFT +
+  DPO), so it cannot attribute the difference to one training stage. The two
+  corpora are not directly comparable, neither is held-out, and one run per arm
+  does not establish statistical significance. The base arm used the matched
+  protocol and prompt/schema unchanged; its validation failures are reported,
+  not repaired with a new prompt.
 
 ### 2.2 Latency, throughput, and memory
 
 | Backend / run directory | Wall s | Median s | p95 s | TTFT p95 s | Investigation p95 s | Effective tok/s (median) | GPU peak MiB | Peak temp °C |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ollama ENPCS `ollama-mist-enpcs-4096-01` | 94.31 | 6.24 | 17.52 | 5.76 | 17.52 | 34.74 | 5,128.9 | 68 |
-| vLLM ENPCS `vllm-mist-enpcs-4096-02` | 152.13 | 10.06 | 34.53 | 18.69 | 34.53 | 21.98 | 6,054.9 | 73 |
-| Ollama Market-lab `ollama-mist-market-4096-01` | 351.24 | 6.54 | 18.72 | 2.25 | 18.72 | 35.16 | 5,128.9 | 78 |
-| vLLM Market-lab `vllm-mist-market-4096-01` | 561.77 | 9.73 | 37.06 | 21.27 | 37.06 | 24.07 | 6,054.9 | 67 |
+| Ollama MiST ENPCS `ollama-mist-enpcs-4096-01` | 94.31 | 6.24 | 17.52 | 5.76 | 17.52 | 34.74 | 5,128.9 | 68 |
+| vLLM MiST ENPCS `vllm-mist-enpcs-4096-02` | 152.13 | 10.06 | 34.53 | 18.69 | 34.53 | 21.98 | 6,054.9 | 73 |
+| vLLM base ENPCS `vllm-qwen3-base-enpcs-4096-02` | 149.38 | 9.80 | 34.24 | 18.48 | 34.24 | 20.80 | 6,054.9 | 70 |
+| Ollama MiST Market-lab `ollama-mist-market-4096-01` | 351.24 | 6.54 | 18.72 | 2.25 | 18.72 | 35.16 | 5,128.9 | 78 |
+| vLLM MiST Market-lab `vllm-mist-market-4096-01` | 561.77 | 9.73 | 37.06 | 21.27 | 37.06 | 24.07 | 6,054.9 | 67 |
+| vLLM base Market-lab `vllm-qwen3-base-market-4096-01` | 563.52 | 9.74 | 37.04 | 21.28 | 37.04 | 23.65 | 6,054.9 | 73 |
+
+The base arm used the same primary vLLM settings and had similar serving
+latency (ENPCS wall 149.38 s, Market-lab wall 563.52 s); the comparison target
+is quality and failure behavior, not a speed claim for base versus adapted.
 
 `investigation_s` is the adapter call including setup and validation, not a
 full six-node workflow run. It is recorded separately from `inference_s`; see
@@ -181,6 +266,13 @@ Baseline caveats:
 - An earlier prefix-OFF attempt failed with a CUDA OOM during prefill before
   producing usable results and was discarded; it is not part of this evidence.
   The successful rerun is `vllm-mist-prefix-off-enpcs-4096-02`.
+- The first base ENPCS attempt `vllm-qwen3-base-enpcs-4096-01` failed with a
+  CUDA OOM during the first prefill and recorded 0 valid responses (1
+  connection_refused, 3 http_500, 6 skipped_stalled_engine, 1
+  transport_or_protocol). It is diagnostic only and excluded; the successful
+  rerun with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` is
+  `vllm-qwen3-base-enpcs-4096-02`. The allocator environment variable is not
+  stored in run artifacts.
 
 ## 3. Optimization ablations (ENPCS `benchmark-04`)
 
@@ -287,7 +379,7 @@ do not silently truncate evidence to fit smaller contexts.
 | FlashAttention | Run explicit arm | `FLASH_ATTN` profile completed and matched the default CUDA-graph arm within noise. No separate non-FlashAttention comparator; startup log line not archived. See §3.4. |
 | Ollama vs vLLM | Run matched baselines | ENPCS and Market-lab baselines completed; see §2. Do not compare aggregates across corpora. |
 | Market-lab optimized rerun | Not run | Optimization ablations were scoped to ENPCS only. The best serving config was not rerun on Market-lab; no Market-lab optimization claim is made. |
-| Base vs fine-tuned/adapted | Deferred | MiST is the fixed subject; `qwen-modified` is an abliterated comparator, not a base model. No actual parent/base MiST checkpoint was available for a matched base-vs-adapted comparison. Future work requires the real parent checkpoint with matched quantization, backend, context/output, prompt, and evaluation protocol; MiST ablations need not be rerun if the protocol is unchanged. |
+| Base vs fine-tuned/adapted | Run on both corpora (vLLM) | Compared `Qwen/Qwen3-8B-Base` (`mradermacher/Qwen3-8B-Base-GGUF`, Q4_K_M SHA-256 `5ff977770694e6792210e48575461859f0fe99f8e349cdefba0a8f670b5d02c7`, profile `qwen3-base-vllm-4096.json`) against fully adapted MiST-8B-DPO with identical protocol. ENPCS: tied at 63.6% accuracy, 10/11 valid, same per-case verdicts. Market-lab: MiST 37.8% accuracy / 84.4% coverage vs base 13.3% / 80.0%; base predicted `routine` for all 36 valid responses and had 0% review recall. Both are dev/replay and the comparison bundles mid-training + SFT + DPO, so no single-stage or held-out claim is made. |
 | Full six-node workflow latency | Not measured separately | `inference_s` and adapter-level `investigation_s` are recorded separately; full workflow latency including later RAG/graph/threat-intel/response nodes is not benchmarked here. This remains a limitation for the Phase 3 exit gate. |
 | Held-out quality claim | Not established | ENPCS `benchmark-04` and Market-lab `benchmark-02` are dev/replay corpora. A held-out claim requires a fresh independent capture after protocol freeze; no held-out result is claimed. |
 
@@ -306,9 +398,16 @@ do not silently truncate evidence to fit smaller contexts.
 - **No semantic claim review:** `claim-review.csv` worksheets were generated
   for the new runs, but their `supported_by_evidence` column is unfilled.
   Schema/citation validation alone does not establish semantic claim truth.
-- **Market-lab abstention gap:** both baseline engines predicted no
-  `insufficient_evidence` verdicts despite 15 such labels in the 45-case
-  corpus. This is a quality limitation, not a serving benchmark result.
+- **Market-lab abstention gap:** all Market-lab runs, including the base arm,
+  predicted no `insufficient_evidence` verdicts despite 15 such labels in the
+  45-case corpus. This is a quality limitation, not a serving benchmark result.
+- **Base collapse on Market-lab:** the pretrained base returned only `routine`
+  verdicts for all 36 valid Market-lab responses (review recall 0.0%, low risk
+  for every valid response). This is consistent with a pretrained model
+  producing plausible schema-shaped output under the unchanged prompt, and it
+  accounts for most of the adapted-vs-base gap on that dev/replay corpus. The
+  ENPCS tie shows the gap is corpus-dependent; do not generalize from either
+  corpus alone.
 - **Dev/replay only:** ENPCS and Market-lab scores must not be combined or
   treated as held-out generalization. ENPCS is small (11 cases, 2 captures)
   and is sensitive to single-case flips; Market-lab is broader but still
@@ -327,10 +426,11 @@ do not silently truncate evidence to fit smaller contexts.
 ```sh
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
   tests.test_serving tests.test_inference_profiles -v
-# 19 tests OK
+# 20 tests OK
 
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s tests
-# 132 tests OK (2 optional skipped)
+# 133 tests OK (2 optional skipped) at Phase 3.4 verification;
+# 140 tests OK (skipped=2) after adding 7 Phase 3.5 security tests
 
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s apps/api/tests
 # 15 tests OK
@@ -349,14 +449,17 @@ All run artifacts are under `data/local/phase-3.4/` (ignored local evidence):
 - `vllm-mist-enpcs-4096-02/`
 - `ollama-mist-market-4096-01/`
 - `vllm-mist-market-4096-01/`
+- `vllm-qwen3-base-enpcs-4096-02/`
+- `vllm-qwen3-base-market-4096-01/`
 - `vllm-mist-prefix-off-enpcs-4096-02/`
 - `vllm-mist-prefix-on-enpcs-4096-01/`
 - `vllm-mist-prefix-on-cudagraph-enpcs-4096-01/`
 - `vllm-mist-cudagraph-batch2-enpcs-4096-01/`
 - `vllm-mist-cudagraph-flash-enpcs-4096-01/`
-- `preflight/`
+- `preflight/` (including `enpcs-benchmark-04-base-4096.json`)
 - `profiles/`
 
 Each run directory contains `summary.json`, `results.jsonl`, and
-`claim-review.csv`. The discarded prefix-OFF attempt and the mismatched
-`vllm-mist-enpcs-4096-01` diagnostic are not used as matched evidence.
+`claim-review.csv`. The discarded prefix-OFF attempt, the mismatched
+`vllm-mist-enpcs-4096-01` diagnostic, and the failed OOM base attempt
+`vllm-qwen3-base-enpcs-4096-01/` are not used as matched evidence.

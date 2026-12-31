@@ -1,0 +1,14 @@
+{
+  "provider": "vllm",
+  "alias": "qwen3-base",
+  "served_model": "qwen3-8b-base",
+  "quantization": "Q4_K_M",
+  "artifact_sha256": "5ff977770694e6792210e48575461859f0fe99f8e349cdefba0a8f670b5d02c7",
+  "context": 4096,
+  "output_tokens": 512,
+  "timeout": 120,
+  "max_num_batched_tokens": 512,
+  "max_num_seqs": 1,
+  "gpu_memory_utilization": 0.96,
+  "enforce_eager": true
+}

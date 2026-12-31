@@ -168,6 +168,31 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(vllm.gpu_memory_utilization, 0.96)
         self.assertTrue(vllm.enforce_eager)
 
+    def test_qwen3_base_vllm_profile_matches_mist_protocol(self):
+        profiles = ROOT / "experiments/inference/profiles"
+        mist = load_profile(profiles / "mist-vllm-4096.json")
+        base = load_profile(profiles / "qwen3-base-vllm-4096.json")
+        self.assertEqual(base.provider, "vllm")
+        self.assertEqual(base.alias, "qwen3-base")
+        self.assertEqual(base.served_model, "qwen3-8b-base")
+        self.assertEqual(base.quantization, "Q4_K_M")
+        self.assertEqual(
+            base.artifact_sha256,
+            "5ff977770694e6792210e48575461859f0fe99f8e349cdefba0a8f670b5d02c7",
+        )
+        for field in (
+            "context", "output_tokens", "timeout", "max_num_seqs",
+            "max_num_batched_tokens", "gpu_memory_utilization", "enforce_eager",
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(getattr(base, field), getattr(mist, field))
+        client = create_client(base)
+        config = client.config("qwen3-base")
+        self.assertEqual(config.model_config.model_config_id, "model:qwen3-base:v1")
+        self.assertEqual(config.model_config.family, "Qwen3-8B-Base")
+        self.assertEqual(config.runtime_backend, "vllm")
+        self.assertNotIn(base.served_model, json.dumps(client.describe("qwen3-base")))
+
     def test_declared_settings_are_versioned_and_private(self):
         client = create_client(PROFILE)
         changed = create_client(replace(PROFILE, enable_prefix_caching=True))

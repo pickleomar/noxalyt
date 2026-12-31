@@ -35,7 +35,7 @@ from noxalyt.slm.investigate import (
 class ServingTests(unittest.TestCase):
     def test_registry_covers_aliases_and_uses_versioned_ids(self):
         self.assertEqual(set(MODEL_CONFIGS), set(MODELS))
-        for alias in ("mist", "qwen-modified", "qwen", "phi", "qwen-small"):
+        for alias in ("mist", "qwen3-base", "qwen-modified", "qwen", "phi", "qwen-small"):
             with self.subTest(alias=alias):
                 config = MODEL_CONFIGS[alias]
                 self.assertEqual(config.model, MODELS[alias][0])

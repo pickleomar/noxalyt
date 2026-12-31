@@ -119,6 +119,7 @@ _MODEL_CONFIGS = {
     )
     for alias, (model, digest_prefix), family in (
         ("mist", MODELS["mist"], "MiST-8B-GGUF"),
+        ("qwen3-base", MODELS["qwen3-base"], "Qwen3-8B-Base"),
         ("qwen-modified", MODELS["qwen-modified"], "Qwen3-8B-abliterated"),
         ("qwen", MODELS["qwen"], "Qwen3-8B"),
         ("phi", MODELS["phi"], "Phi-4-mini"),

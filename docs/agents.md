@@ -1,14 +1,18 @@
 # Phase 3 agents and read-only tool gateway
 
-**Status:** Phase 3.2 read-only tool gateway is implemented and verified.
+**Status:** Phase 3.2 read-only tool gateway is implemented and verified; the
+Phase 3.5 agent/LLM security matrix is implemented and verified in
+[`docs/phase-3.5-agent-security.md`](phase-3.5-agent-security.md), and the
+Phase 3 completion record is [`docs/phase-3-completion.md`](phase-3-completion.md).
 Versioned SLM serving (3.3) is implemented under `src/noxalyt/serving/` and
 documented in [`docs/slm-investigation.md`](slm-investigation.md); Phase 3.4
 inference comparisons and optimization scope decisions are documented in
 [`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md).
-The full agent/LLM security matrix (3.5) remains for the next Phase 3 slice.
 The analyst API still defaults to `FakeWorkflowRunner`;
-`StatefulWorkflowRunner` is injected explicitly and now runs every read-only
-tool call through the gateway.
+`StatefulWorkflowRunner` is injected explicitly and runs every read-only tool
+call through the gateway. When a `VersionedServingAdapter` is injected, the
+investigation node adds an evidence-only advisory model review; the model has
+no tool access and cannot execute actions.
 
 ## 1. Scope and safety boundary
 
@@ -171,23 +175,46 @@ The runner accepts an optional `evidence_search_provider` callable and
 gateway records an explicit unavailable trace/limitation for evidence search.
 The same optional boundary applies to `threat_intel_lookup`.
 
-## 8. Verification
+## 8. Phase 3.5 agent/LLM security tests
+
+`tests/test_agent_security.py` adds 7 tests using the real workflow, store,
+gateway, verified evidence adapter, and serving/validation path with a local
+fake loopback model transport. It covers direct prompt injection, indirect
+injection in raw evidence and retrieved passages, jailbreak strings and
+streaming tool-call attempts, strict output-schema violations, tool argument
+validation/budgets/timeouts, read-only boundaries, and excessive-agency
+attempts. Key invariant: the model receives only the fixed system prompt plus
+the allow-listed safe evidence packet; hostile model output fails closed and
+cannot call tools or create/execute response actions; valid injected prose is
+discarded from checkpoints and workflow results.
+
+Full matrix, evidence, and residual risks are in
+[`docs/phase-3.5-agent-security.md`](phase-3.5-agent-security.md). No live
+model jailbreak attack-success rate was measured, and there is no analyst
+free-form chat surface in Phase 3.
+
+## 9. Verification
 
 ```sh
-python3 -m unittest tests.test_tools -v
-# 12 tests OK (base Python, sequential workflow fallback)
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
+  tests.test_agent_security tests.test_tools tests.test_agents
+# Ran 26 tests in 0.402s — OK (LangGraph 1.3.6 primary engine exercised)
 
-.venv/bin/python -m unittest tests.test_tools tests.test_agents -v
-# 19 tests OK (LangGraph 1.3.6 primary engine exercised)
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
+  tests.test_serving tests.test_inference_profiles -v
+# 20 tests OK
 
-python3 -m unittest discover -s tests
-# 120 tests OK, 3 optional skipped
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s tests
+# Ran 140 tests in 1.517s — OK (skipped=2)
 
-.venv/bin/python -m unittest discover -s apps/api/tests
-# 14 tests OK
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s apps/api/tests
+# Ran 15 tests in 1.857s — OK
+
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_agent_security -v
+# Ran 7 tests in 0.076s — OK (base Python sequential fallback)
 ```
 
-Coverage added in `tests/test_tools.py`:
+Coverage in `tests/test_tools.py`:
 
 - strict schemas, unknown fields, bad types, bounds, and safe error text;
 - permission, case-scope, evidence-scope, mode, and unknown-tool denials;
@@ -199,17 +226,31 @@ Coverage added in `tests/test_tools.py`:
   runner integration with evidence-root verification;
 - pause/resume budget continuity across hybrid workflow nodes.
 
-## 9. Remaining limitations and next work
+Coverage in `tests/test_agent_security.py`:
 
-- The deterministic nodes are not yet model-backed. Versioned SLM serving
-  (3.3) is available as a standalone adapter/registry for model-backed work,
-  and integration of model-backed reasoning into the workflow nodes remains
-  future work.
+- fixed system message and serialized user packet; strict JSON schema and
+  hostile extra-field output rejection;
+- raw evidence canary sanitization and pseudonymization with no prompt/record
+  leakage;
+- poison retrieval passage containment and read-only trace inspection;
+- jailbreak string and streaming `tool_calls` rejection;
+- schema bounds and invented/duplicate citation rejection;
+- tool invalid-argument, budget, timeout, and redacted-trace behavior;
+- read-only boundary, response-agent denial, malicious model output fallback,
+  and deterministic `sandbox_noop` proposal only.
+
+## 10. Remaining limitations and next work
+
+- The six workflow nodes remain deterministic. Versioned SLM serving is
+  integrated as an optional, evidence-only advisory review inside the
+  investigation node; the model cannot choose or call tools.
 - A real approved threat-intelligence provider is not configured in this
   slice; the optional injection boundary and explicit unavailable behavior are
   in place.
 - The timeout worker cannot terminate a non-cooperative provider thread; future
   serving adapters should keep providers bounded and cancellation-friendly.
-- Prompt-injection, model-output validation, and excessive-agency security
-  matrix tests belong to Phase 3.5; this slice covers tool-boundary enforcement
-  and safe trace behavior.
+- The Phase 3.5 security matrix uses synthetic hostile fixtures and a fake
+  local model transport; live-model jailbreak/attack-success-rate measurement
+  and any future analyst free-form chat surface remain future work. See
+  [`docs/phase-3.5-agent-security.md`](phase-3.5-agent-security.md) for
+  residual risks.

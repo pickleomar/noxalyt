@@ -80,6 +80,12 @@ the paired 8B pilot, see [SLM investigation and evaluation](docs/slm-investigati
 For matched Ollama/vLLM baselines, inference optimization ablations, scope
 decisions, and limitations, see [Phase 3.4 inference optimization](docs/phase-3.4-inference-optimization.md).
 
+For the Phase 3.5 agent/LLM security matrix (prompt injection, jailbreaks,
+schema violations, tool boundaries, and excessive-agency tests), see
+[Phase 3.5 agent security](docs/phase-3.5-agent-security.md). The consolidated
+Phase 3 summary and exit-gate caveats are in
+[Phase 3 completion](docs/phase-3-completion.md).
+
 ## Optional vLLM serving
 
 The console and benchmark default to Ollama. See [serving profiles](docs/serving-profiles.md)

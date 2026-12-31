@@ -8,6 +8,7 @@ import time
 
 MODELS = {
     "mist": ("hf.co/mradermacher/MiST-8B-GGUF:Q4_K_M", "7d3861529b46"),
+    "qwen3-base": ("hf.co/mradermacher/Qwen3-8B-Base-GGUF:Q4_K_M", None),
     "qwen-modified": ("huihui_ai/qwen3-abliterated:8b", "543f9deff86d"),
     "qwen": ("qwen3:8b", None),
     "phi": ("phi4-mini:3.8b-q4_K_M", None),

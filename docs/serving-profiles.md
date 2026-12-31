@@ -33,12 +33,30 @@ Replace the profile in the command above and change the output directory.
 | mist-vllm-4096.json | Primary matched vLLM comparison on 8002 serving explicit name `mist-8b` |
 | mist-ollama-3072.json | Diagnostic 3072-token Ollama profile |
 | mist-vllm-3072.json | Diagnostic 3072-token vLLM profile serving the absolute GGUF path |
+| qwen3-base-vllm-4096.json | Base-vs-adapted vLLM profile on 8002 serving explicit name `qwen3-8b-base` |
 
 All MiST profiles declare the same Q4_K_M artifact SHA-256
 (`ad16d6d9…5bc1b3c`, the full value is in each profile) and a 120-second
 request timeout. For Ollama, that digest is the GGUF layer blob's SHA-256;
 the Ollama manifest model digest and the GGUF file digest identify different
 objects. The matched 4096 profiles are the primary comparison protocol.
+
+`qwen3-base-vllm-4096.json` selects the base arm for comparison with MiST:
+`mradermacher/Qwen3-8B-Base-GGUF` `Qwen3-8B-Base.Q4_K_M.gguf`, artifact
+SHA-256 `5ff97777…0b5d02c7` (full value in the profile), converted from the
+documented `Qwen/Qwen3-8B-Base` parent of MiST. It uses the same 4096/512
+limits, 120-second timeout and primary vLLM flags as `mist-vllm-4096.json`,
+with explicit served name `qwen3-8b-base`. On this 6 GiB host, launch the base
+server with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`; the first base
+attempt without it hit a CUDA OOM during prefill. The base checkpoint is
+pretrained, not instruction-tuned, so schema/validation failures are expected.
+The base arm has now been executed on both ENPCS and Market-lab dev/replay
+corpora; results are recorded in
+[Phase 3.4 inference optimization](phase-3.4-inference-optimization.md) (ENPCS
+tied MiST at 63.6% accuracy with the same per-case verdicts; on Market-lab
+MiST scored 37.8% vs base 13.3%, and all valid base responses were `routine`).
+The comparison is base versus fully adapted MiST-8B-DPO, not a single-stage
+ablation, and both corpora are dev/replay only.
 
 Context 3072 is insufficient for the frozen benchmarks with 512 output
 tokens reserved. Tokenizer preflight found one of 11 ENPCS `benchmark-04`
@@ -142,9 +160,11 @@ the pilot manifest. These are tokenizer measurements only.
 | web-client-change | 737 | 1249 |
 
 Keep 3072 experiments separate from 4096 runs. The live 4096 preflight reports
-are `data/local/phase-3.4/preflight/enpcs-benchmark-04-4096.json` (11 cases,
-max required 3266) and `data/local/phase-3.4/preflight/market-benchmark-02-4096.json`
-(45 cases, max required 3684); both report `all_fit: true` with the artifact
+are `data/local/phase-3.4/preflight/enpcs-benchmark-04-4096.json` (MiST, 11
+cases, max required 3266), `data/local/phase-3.4/preflight/market-benchmark-02-4096.json`
+(MiST, 45 cases, max required 3684), and
+`data/local/phase-3.4/preflight/enpcs-benchmark-04-base-4096.json` (base, 11
+cases, max required 3266); all report `all_fit: true` with the artifact
 SHA-256 verified. The historical v2 investigation has a different prompt.
 Match input hashes, templates, settings, cache state and model weights before
 comparing engines. The profile records declared
@@ -188,8 +208,11 @@ concurrency 2 nearly doubled median latency and halved effective tokens/s, so
 do not use it for this workload. One ENPCS case changed verdict between arms;
 that is recorded as one-case sensitivity, not a quality improvement. True
 KV-cache-off is unsupported by vLLM 0.20; prefix-caching OFF is not equivalent
-to KV-cache-off. Quantization variants, FP8 KV cache, base-vs-adapted, and a
-Market-lab optimized rerun were not executed.
+to KV-cache-off. Quantization variants, FP8 KV cache, and a Market-lab
+optimized rerun were not executed. The matched vLLM base-vs-adapted arm was
+executed on both dev/replay corpora: ENPCS tied at 63.6% accuracy with the same
+per-case verdicts, while Market-lab adapted MiST scored 37.8% vs base 13.3%
+(84.4% vs 80.0% coverage); see the Phase 3.4 report for caveats.
 
 ## A healthy endpoint with stalled generation
 
