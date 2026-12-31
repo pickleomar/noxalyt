@@ -1,6 +1,23 @@
 """Controlled response and approval boundary."""
 
-from noxalyt.response.fake import FakeApprovalGate, FakeSandboxExecutor
-from noxalyt.response.service import ApprovalGate, SandboxExecutor
+from noxalyt.response.fake import (
+    AllowListedSandboxExecutor,
+    FakeApprovalGate,
+    FakeSandboxExecutor,
+    PolicyApprovalGate,
+)
+from noxalyt.response.service import (
+    ApprovalGate,
+    ControlledResponseService,
+    SandboxExecutor,
+)
 
-__all__ = ["ApprovalGate", "FakeApprovalGate", "FakeSandboxExecutor", "SandboxExecutor"]
+__all__ = [
+    "AllowListedSandboxExecutor",
+    "ApprovalGate",
+    "ControlledResponseService",
+    "FakeApprovalGate",
+    "FakeSandboxExecutor",
+    "PolicyApprovalGate",
+    "SandboxExecutor",
+]

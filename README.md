@@ -53,7 +53,9 @@ python -m uvicorn apps.api.main:create_app --factory --host 127.0.0.1 --port 800
 
 Open <http://127.0.0.1:8001>. Select an alert, open a case, and click an
 entry in the evidence timeline to see its verified raw log line. The Cases
-tab lists saved cases. The console is a localhost tool without authentication.
+tab lists saved cases. Local development without `NOXALYT_AUTH_TOKENS`
+remains usable; for authenticated runs, configure opaque bearer tokens and
+`viewer`/`analyst`/`admin` roles as documented in [API and RBAC](docs/api.md).
 
 The API loads the pipeline batch when it starts. Restart it after generating
 a new batch. Set `NOXALYT_DATA_DIR` to use a different pipeline output directory.
@@ -67,6 +69,11 @@ and run `python -m unittest discover -s apps/api/tests`.
 
 For the Phase 1 contracts, walking-skeleton endpoints, state schema, and
 environment notes, see [Phase 1 foundation](docs/phase-1-foundation.md).
+
+For the Phase 4 controlled-response lifecycle, proposal hash/allow-list,
+approval/execution separation, idempotent receipts, and local auth/RBAC, see
+[API and RBAC](docs/api.md) and
+[Phase 4 completion](docs/phase-4-completion.md).
 
 For the Phase 3 stateful workflow, checkpoint/resume behavior, and LangGraph
 dependency decision, see [Phase 3 workflow](docs/phase-3-workflow.md).

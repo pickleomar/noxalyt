@@ -1,6 +1,6 @@
 # Phase 3.5 — Agent/LLM security tests
 
-**Status:** completed and verified on 2026-12-31. The agent/LLM security
+**Status:** completed and verified. The agent/LLM security
 matrix is implemented in [`tests/test_agent_security.py`](../tests/test_agent_security.py)
 (7 tests) and runs against the real checkpointed workflow, read-only gateway,
 verified evidence adapter, serving adapter/validation, and SQLite store with a
@@ -81,7 +81,7 @@ temperature, context, or serving configuration was changed for these tests.
 
 ## 4. Verification
 
-Commands run on 2026-12-31 from the repository root:
+Commands run from the repository root:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest tests.test_agent_security -v

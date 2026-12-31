@@ -89,7 +89,9 @@ class ContractAndStubTests(unittest.TestCase):
         self.assertEqual(approved.proposal_id, "prop-1")
         receipt = executor.execute(proposal, approved)
         self.assertEqual(receipt.status, "succeeded")
-        self.assertEqual(receipt.verification_refs, ["stub:noop"])
+        self.assertEqual(receipt.verification_refs, ["sandbox:noop"])
+        self.assertEqual(receipt.proposal_sha256, approved.proposal_sha256)
+        self.assertEqual(receipt.idempotency_key, f"prop-1:{approved.proposal_sha256}")
 
         rejected = gate.decide(proposal, decision="rejected", actor="analyst-1")
         self.assertEqual(rejected.decision, "rejected")

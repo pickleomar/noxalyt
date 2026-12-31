@@ -98,6 +98,7 @@ class ApprovalDecision:
     actor: str
     timestamp: str
     reason: str | None = None
+    proposal_sha256: str | None = None
 
 
 @dataclass
@@ -107,6 +108,8 @@ class ExecutionReceipt:
     outcome: str
     verification_refs: list[str]
     timestamp: str
+    proposal_sha256: str | None = None
+    idempotency_key: str | None = None
 
 
 @dataclass

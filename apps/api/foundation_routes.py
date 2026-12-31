@@ -1,23 +1,28 @@
-"""Phase 1 walking-skeleton routes for workflow, proposals, approval, and audit."""
+"""Workflow, proposal, approval, execution, and audit routes."""
 
 from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 
+from apps.api.auth import LocalAuth, Principal
 from noxalyt.agents.fake import FakeWorkflowRunner
 from noxalyt.agents.workflow import WorkflowRunner
 from noxalyt.contracts import (
-    ActionProposal,
-    ApprovalDecision,
     AuditEvent,
-    ExecutionReceipt,
     InvestigationResult,
     WorkflowConfig,
 )
-from noxalyt.response.fake import FakeApprovalGate, FakeSandboxExecutor
-from noxalyt.response.service import ApprovalGate, SandboxExecutor
+from noxalyt.response.fake import AllowListedSandboxExecutor, PolicyApprovalGate
+from noxalyt.response.policy import ProposalValidationError
+from noxalyt.response.service import (
+    ApprovalGate,
+    ControlledResponseService,
+    ResponseConflictError,
+    ResponseNotFoundError,
+    SandboxExecutor,
+)
 from noxalyt.retrieval.fake import FakeRetrievalService
 from noxalyt.retrieval.service import RetrievalService
 from noxalyt.state.store import SqliteStateStore
@@ -40,7 +45,6 @@ def _config_from_payload(payload: dict[str, Any] | None) -> WorkflowConfig:
     if unknown:
         raise HTTPException(422, f"Unknown workflow config fields: {', '.join(sorted(unknown))}.")
 
-    #post payloads defaults -d '{"model": "stub", "prompt_version": "phase-1-stub", "retrieval_mode": "hybrid", "agent_mode": "single"}'
     model = payload.get("model", "stub")
     prompt_version = payload.get("prompt_version", "phase-1-stub")
     retrieval_mode = payload.get("retrieval_mode", "hybrid")
@@ -67,20 +71,6 @@ def _config_from_payload(payload: dict[str, Any] | None) -> WorkflowConfig:
     )
 
 
-def _proposal_from_dict(data: dict[str, Any]) -> ActionProposal:
-    return ActionProposal(
-        proposal_id=data["proposal_id"],
-        case_id=data["case_id"],
-        action_type=data["action_type"],
-        target=data["target"],
-        parameters=data["parameters"],
-        evidence_ids=data["evidence_ids"],
-        rationale=data["rationale"],
-        risk=data["risk"],
-        status=data["status"],
-    )
-
-
 def create_foundation_router(
     database,
     *,
@@ -89,19 +79,23 @@ def create_foundation_router(
     workflow_runner: WorkflowRunner | None = None,
     approval_gate: ApprovalGate | None = None,
     sandbox_executor: SandboxExecutor | None = None,
+    auth: LocalAuth | None = None,
 ) -> APIRouter:
-    """Wire the Phase 1 walking skeleton against the shared state store.
-
-    The defaults are deterministic stubs. Phase 2 replaces retrieval, Phase 3
-    replaces the workflow, and Phase 4 replaces the no-op response adapter.
-    """
+    """Wire workflow, exact-proposal approval, execution, and audit routes."""
     store = state_store or SqliteStateStore(database)
     retrieval = retrieval_service or FakeRetrievalService()
     workflow = workflow_runner or FakeWorkflowRunner()
-    gate = approval_gate or FakeApprovalGate()
-    executor = sandbox_executor or FakeSandboxExecutor()
+    auth = auth or LocalAuth.disabled()
+    response = ControlledResponseService(
+        store,
+        gate=approval_gate or PolicyApprovalGate(),
+        executor=sandbox_executor or AllowListedSandboxExecutor(),
+    )
 
-    router = APIRouter(prefix="/api", tags=["phase-1-foundation"])
+    router = APIRouter(prefix="/api", tags=["foundation"])
+    viewer = auth.dependency("viewer")
+    analyst = auth.dependency("analyst")
+    admin = auth.dependency("admin")
 
     def require_case(case_id: str) -> dict[str, Any]:
         case = store.get_case(case_id)
@@ -138,16 +132,23 @@ def create_foundation_router(
             timestamp=_now(),
         ), payload={"status": result.status, "config": asdict(config)})
         for proposal in result.proposed_actions:
+            saved = store.get_proposal(proposal.proposal_id)
             store.append_audit(AuditEvent(
                 run_id=result.run_id,
                 case_id=result.case_id,
                 event_type="proposal.created",
                 payload_ref=f"proposal:{proposal.proposal_id}",
                 timestamp=_now(),
-            ), payload={"action_type": proposal.action_type, "status": proposal.status})
+            ), payload={
+                "action_type": proposal.action_type,
+                "status": proposal.status,
+                "proposal_sha256": saved["proposal_sha256"] if saved else None,
+                "proposal_version": saved["proposal_version"] if saved else None,
+            })
 
     @router.post("/cases/{case_id}/workflow-runs", status_code=201)
-    def start_workflow(case_id: str, payload: dict[str, Any] | None = Body(default=None)):
+    def start_workflow(case_id: str, payload: dict[str, Any] | None = Body(default=None),
+                       _principal: Principal = Depends(analyst)):
         case = require_case(case_id)
         inference = getattr(workflow, "inference", None)
         if inference is not None:
@@ -157,9 +158,6 @@ def create_foundation_router(
                        "serving_config_id": default.serving_config_id, **(payload or {})}
         config = _config_from_payload(payload)
         try:
-            #Investigator, investigate this case number, follow these instructions, 
-            # use the information in this case folder, and consult this knowledge library. 
-            # Return your investigation report.
             result = workflow.run(case_id, config, case, retrieval)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -173,7 +171,7 @@ def create_foundation_router(
         }
 
     @router.post("/workflow-runs/{run_id}/resume")
-    def resume_workflow(run_id: str):
+    def resume_workflow(run_id: str, _principal: Principal = Depends(analyst)):
         run = store.get_workflow_run(run_id)
         checkpoint = store.get_latest_checkpoint(run_id)
         if run is None and checkpoint is None:
@@ -202,7 +200,7 @@ def create_foundation_router(
         }
 
     @router.get("/workflow-runs/{run_id}/checkpoints")
-    def list_workflow_checkpoints(run_id: str):
+    def list_workflow_checkpoints(run_id: str, _principal: Principal = Depends(viewer)):
         run = store.get_workflow_run(run_id)
         checkpoints = store.list_workflow_checkpoints(run_id)
         if run is None and not checkpoints:
@@ -210,24 +208,24 @@ def create_foundation_router(
         return {"run_id": run_id, "items": checkpoints}
 
     @router.get("/cases/{case_id}/workflow-runs")
-    def list_workflow_runs(case_id: str):
+    def list_workflow_runs(case_id: str, _principal: Principal = Depends(viewer)):
         require_case(case_id)
         return {"items": store.list_workflow_runs(case_id)}
 
     @router.get("/workflow-runs/{run_id}")
-    def get_workflow_run(run_id: str):
+    def get_workflow_run(run_id: str, _principal: Principal = Depends(viewer)):
         run = store.get_workflow_run(run_id)
         if run is None:
             raise HTTPException(404, "Workflow run not found.")
         return run
 
     @router.get("/cases/{case_id}/proposals")
-    def list_proposals(case_id: str):
+    def list_proposals(case_id: str, _principal: Principal = Depends(viewer)):
         require_case(case_id)
         return {"items": store.list_proposals(case_id)}
 
     @router.get("/proposals/{proposal_id}")
-    def get_proposal(proposal_id: str):
+    def get_proposal(proposal_id: str, _principal: Principal = Depends(viewer)):
         proposal = require_proposal(proposal_id)
         return {
             "proposal": proposal,
@@ -235,67 +233,56 @@ def create_foundation_router(
             "receipts": store.list_receipts(proposal_id),
         }
 
+    @router.get("/proposals/{proposal_id}/receipts")
+    def list_proposal_receipts(proposal_id: str, _principal: Principal = Depends(viewer)):
+        require_proposal(proposal_id)
+        return {"items": store.list_receipts(proposal_id)}
+
     @router.post("/proposals/{proposal_id}/decision")
-    def decide_proposal(proposal_id: str, payload: dict[str, Any] = Body(...)):
+    def decide_proposal(proposal_id: str, payload: dict[str, Any] = Body(...),
+                        principal: Principal = Depends(analyst)):
         if not isinstance(payload, dict):
             raise HTTPException(422, "Decision payload must be a JSON object.")
         unknown = set(payload) - {"decision", "actor", "reason"}
         if unknown:
             raise HTTPException(422, f"Unknown decision fields: {', '.join(sorted(unknown))}.")
         decision = payload.get("decision")
-        actor = payload.get("actor")
+        supplied_actor = payload.get("actor")
         reason = payload.get("reason")
-        if decision not in {"approved", "rejected"}:
+        if not isinstance(decision, str) or decision not in {"approved", "rejected"}:
             raise HTTPException(422, "decision must be approved or rejected.")
-        if not isinstance(actor, str) or not actor.strip():
-            raise HTTPException(422, "actor is required.")
         if reason is not None and not isinstance(reason, str):
             raise HTTPException(422, "reason must be a string or null.")
-
-        proposal_data = require_proposal(proposal_id)
-        if proposal_data["status"] != "proposed":
-            raise HTTPException(409, "Proposal is not awaiting a decision.")
-        proposal = _proposal_from_dict(proposal_data)
+        if auth.enabled:
+            if supplied_actor is not None and (
+                not isinstance(supplied_actor, str) or supplied_actor.strip() != principal.actor
+            ):
+                raise HTTPException(422, "actor must match the authenticated principal.")
+            actor = principal.actor
+        else:
+            if not isinstance(supplied_actor, str) or not supplied_actor.strip():
+                raise HTTPException(422, "actor is required.")
+            actor = supplied_actor.strip()
         try:
-            decision_obj = gate.decide(
-                proposal, decision=decision, actor=actor.strip(), reason=reason
-            )
-        except ValueError as exc:
+            return response.decide(proposal_id, decision=decision, actor=actor, reason=reason)
+        except ResponseNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ProposalValidationError as exc:
             raise HTTPException(422, str(exc)) from exc
+        except ResponseConflictError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
-        store.save_approval(decision_obj, proposal_status=decision)
-        store.append_audit(AuditEvent(
-            run_id=proposal_data["run_id"],
-            case_id=proposal_data["case_id"],
-            event_type=f"proposal.{decision}",
-            payload_ref=f"decision:{proposal_id}",
-            timestamp=_now(),
-        ), payload={"decision": decision, "actor": actor.strip()})
-
-        receipt_obj: ExecutionReceipt | None = None
-        if decision == "approved":
-            try:
-                receipt_obj = executor.execute(proposal, decision_obj)
-            except ValueError as exc:
-                raise HTTPException(409, str(exc)) from exc
-            receipt_status = "executed" if receipt_obj.status == "succeeded" else "failed"
-            store.save_receipt(receipt_obj, proposal_status=receipt_status)
-            store.append_audit(AuditEvent(
-                run_id=proposal_data["run_id"],
-                case_id=proposal_data["case_id"],
-                event_type=f"execution.{receipt_obj.status}",
-                payload_ref=f"receipt:{proposal_id}",
-                timestamp=_now(),
-            ), payload={"status": receipt_obj.status, "outcome": receipt_obj.outcome})
-
-        return {
-            "proposal": store.get_proposal(proposal_id),
-            "decision": asdict(decision_obj),
-            "receipt": asdict(receipt_obj) if receipt_obj is not None else None,
-        }
+    @router.post("/proposals/{proposal_id}/execute")
+    def execute_proposal(proposal_id: str, _principal: Principal = Depends(admin)):
+        try:
+            return response.execute(proposal_id)
+        except ResponseNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except (ProposalValidationError, ResponseConflictError) as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     @router.get("/cases/{case_id}/audit-events")
-    def list_audit_events(case_id: str):
+    def list_audit_events(case_id: str, _principal: Principal = Depends(viewer)):
         require_case(case_id)
         return {"items": store.list_audit_events(case_id=case_id)}
 
