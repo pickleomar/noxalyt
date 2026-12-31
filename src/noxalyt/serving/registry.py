@@ -8,6 +8,10 @@ recorded with each run without persisting the prompt text or model input.
 
 from dataclasses import dataclass
 import hashlib
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .providers import Profile
 
 from noxalyt.slm.investigate import (
     MODELS,
@@ -74,11 +78,16 @@ class ServingConfig:
     temperature: int = TEMPERATURE
     seed: int = SEED
     think: bool = THINK
+    profile: "Profile | None" = None
 
     def metadata(self):
         """Return compact metadata suitable for run metrics and audit rows."""
         return {
             **self.model_config.metadata(),
+            **({"model": self.model_config.alias, "model_digest_pin": None}
+               if self.runtime_backend != "ollama" else {}),
+            **({"declared_profile": self.profile.metadata(),
+                "profile_sha256": self.profile.fingerprint} if self.profile else {}),
             **self.prompt_config.metadata(),
             "serving_config_id": self.serving_config_id,
             "serving_registry_version": SERVING_REGISTRY_VERSION,
@@ -154,23 +163,31 @@ def get_prompt_config(prompt_version=PROMPT_VERSION):
         raise ValueError(f"Unknown prompt version: {prompt_version}") from exc
 
 
-def serving_config_for(alias, settings=None, prompt_version=PROMPT_VERSION):
+def serving_config_for(alias, settings=None, prompt_version=PROMPT_VERSION, *, profile=None):
     """Build the versioned serving configuration for an alias and limits."""
     model_config = resolve_model_config(alias)
     prompt_config = get_prompt_config(prompt_version)
+    backend = profile.provider if profile else RUNTIME_BACKEND
+    if profile:
+        if model_config.alias != profile.alias:
+            raise ValueError("Profile does not serve requested alias")
+        settings = profile.settings
     settings = settings or InferenceSettings()
     context = int(settings.context)
     output_tokens = int(settings.output_tokens)
     serving_config_id = (
-        f"serving:{RUNTIME_BACKEND}:{model_config.alias}:{prompt_config.prompt_version}:"
+        f"serving:{backend}:{model_config.alias}:{prompt_config.prompt_version}:"
         f"ctx{context}:out{output_tokens}:"
         f"temp{TEMPERATURE}:seed{SEED}:think{str(THINK).lower()}:{SERVING_CONFIG_VERSION}"
     )
+    if profile:
+        serving_config_id += f":profile-v1:{profile.fingerprint}"
     return ServingConfig(
+        profile=profile,
         serving_config_id=serving_config_id,
         model_config=model_config,
         prompt_config=prompt_config,
-        runtime_backend=RUNTIME_BACKEND,
+        runtime_backend=backend,
         context=context,
         output_tokens=output_tokens,
         temperature=TEMPERATURE,

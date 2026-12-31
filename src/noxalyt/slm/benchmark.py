@@ -2,7 +2,8 @@
 
 import argparse
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
 import json
@@ -16,8 +17,10 @@ import time
 from noxalyt.detection.time import parse_timestamp
 from noxalyt.paths import ROOT
 from noxalyt.serving import (
-    SERVING_REGISTRY_VERSION, VersionedServingAdapter, serving_config_for, serving_metadata_for,
+    SERVING_REGISTRY_VERSION, VersionedServingAdapter, serving_config_for,
 )
+from noxalyt.serving.providers import create_client, load_profile
+from noxalyt.serving.telemetry import measure_batch
 from noxalyt.slm.evidence import build_packet
 from noxalyt.slm.investigate import (
     MODELS, NEXT_STEPS, VERDICTS, InferenceSettings, InvalidInvestigationResponse, InvestigationError, OllamaClient,
@@ -199,8 +202,13 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_benchmark(manifest_path, labels_path, output, models, client, split="pilot"):
+def run_benchmark(manifest_path, labels_path, output, models, client, split="pilot", *, concurrency=1):
     """Evaluate each model on identical packets. Gold labels never reach inference."""
+    profile = getattr(client, "profile", None)
+    if type(concurrency) is not int or not 1 <= concurrency <= 32:
+        raise ValueError("Concurrency must be between 1 and 32")
+    if profile and any(name not in ("rules", profile.alias) for name in models):
+        raise ValueError("Benchmark alias does not match serving profile")
     # The manifest says which evidence to open. The answer key supplies the
     # expected verdict and family used by the scorer.
     manifest = json.loads(manifest_path.read_text())
@@ -242,7 +250,7 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
         report["inference_settings"] = {"context": settings.context, "output_tokens": settings.output_tokens}
     report["serving_registry_version"] = SERVING_REGISTRY_VERSION
     report["serving_configs"] = {
-        model: serving_config_for(model, settings).report() for model in models if model in MODELS
+        model: serving_config_for(model, settings, profile=profile).report() for model in models if model in MODELS
     }
     try:
         report["git_revision"] = subprocess.check_output(
@@ -260,40 +268,45 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
         writer.writerow(["case", "model", "kind", "claim", "evidence_ids", "supported_by_evidence"])
         for model in models:
             rows = []
-            config_metadata = serving_metadata_for(model, settings) if model in MODELS else {}
-            for case, packet in packets:
+            config_metadata = (serving_config_for(model, settings, profile=profile).metadata()
+                               if model in MODELS else {})
+
+            stalled = threading.Event()
+
+            def evaluate(pair):
+                case, packet = pair
                 gold_label = gold[case["id"]]["verdict"]
                 if gold_label not in VERDICTS:
                     raise ValueError(f"Invalid gold verdict for {case['id']}.")
                 # The expected verdict stays in the result row for scoring.
-                # Ollama receives only the packet.
+                # The selected provider receives only the packet.
                 row = {"case_id": case["id"], "group": case["group"], "model": model, "expected": gold_label}
                 if "family" in gold[case["id"]]:
                     row["family"] = gold[case["id"]]["family"]
                 started = time.monotonic()
                 peaks = {}
                 try:
+                    if stalled.is_set():
+                        raise InvestigationError("Skipped after vLLM stopped responding.",
+                                                 {"failure_reason": "skipped_stalled_engine"})
                     if model == "rules":
                         result = {"decision": rules_baseline(packet),
                                   "metrics": {"elapsed_s": time.monotonic() - started}}
                     else:
-                        with resources() as peaks:
+                        with (resources() if concurrency == 1 else nullcontext({})) as peaks:
                             result = client.investigate(model, packet)
                         result["metrics"] = {**result.get("metrics", {}), **config_metadata}
                         result["metrics"].update(peaks)
                     row.update(result, predicted=result["decision"]["verdict"])
-                    for claim in result["decision"]["claims"]:
-                        text = claim["text"]
-                        # Keep claim text from being interpreted as a formula.
-                        # Leave the support column for a human reviewer.
-                        safe_text = "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
-                        writer.writerow([case["id"], model, claim["kind"], safe_text,
-                                         " ".join(claim["evidence_ids"]), ""])
                 except InvestigationError as exc:
                     # A failed reply has no prediction, so the scorer can
                     # distinguish it from a valid "insufficient_evidence".
                     failure_type = "validation" if isinstance(exc, InvalidInvestigationResponse) else "runtime"
                     failure_reason = exc.metrics.get("failure_reason")
+                    if profile and profile.provider == "vllm" and failure_reason in {
+                        "first_token_timeout", "connection_refused"
+                    }:
+                        stalled.set()
                     failure_metrics = {"elapsed_s": time.monotonic() - started, **exc.metrics, **peaks}
                     if config_metadata:
                         failure_metrics = {**failure_metrics, **config_metadata}
@@ -302,12 +315,42 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
                     row.update(error=str(exc), failure_type=failure_type, metrics=failure_metrics)
                     if failure_reason:
                         row["failure_reason"] = failure_reason
-                raw.write(json.dumps(row) + "\n")
-                raw.flush()
-                rows.append(row)
-                print(f"{model} {case['id']}: {row.get('predicted', 'failed')}", flush=True)
-            # At this point rows contains one result per case for this model.
+                return row
+
+            port = settings.port if profile and profile.provider == "vllm" and model != "rules" else None
+            # Only the coordinator writes artifacts. Preserve manifest order under concurrency.
+            with (
+                (resources() if concurrency > 1 else nullcontext({})) as batch_peaks,
+                measure_batch(port) as batch,
+                ThreadPoolExecutor(max_workers=concurrency) as pool,
+            ):
+                for row in pool.map(evaluate, packets):
+                    for claim in row.get("decision", {}).get("claims", []):
+                        text = claim["text"]
+                        # Keep claim text from being interpreted as a formula.
+                        # Leave the support column for a human reviewer.
+                        safe_text = "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+                        writer.writerow([row["case_id"], model, claim["kind"], safe_text,
+                                         " ".join(claim["evidence_ids"]), ""])
+                    raw.write(json.dumps(row) + "\n")
+                    raw.flush()
+                    rows.append(row)
+                    outcome = row.get("predicted") or row.get("failure_reason", "failed")
+                    print(f"{model} {row['case_id']}: {outcome}", flush=True)
+            # Per-request VRAM is only meaningful for sequential runs.
             summary = summarize(rows)
+            skipped = summary["failure_reasons"].get("skipped_stalled_engine", 0)
+            summary["batch"] = {**batch_peaks, **batch, "concurrency": concurrency,
+                                "skipped_stalled_engine": skipped,
+                                "requests_per_s": (len(rows) - skipped) / batch["wall_s"],
+                                "valid_results_per_s": summary["valid_responses"] / batch["wall_s"]}
+            for key in ("investigation_s", "inference_s", "visible_tpot_s", "inference_first_visible_s"):
+                summary[key + "_p95"] = _percentile(
+                    [r["metrics"][key] for r in rows if r["metrics"].get(key) is not None], .95)
+
+            rates = [row["metrics"]["effective_tokens_per_second"] for row in rows
+                     if row["metrics"].get("effective_tokens_per_second") is not None]
+            summary["effective_tokens_per_second_median"] = median(rates) if rates else None
             if model in MODELS:
                 summary["serving_config"] = report["serving_configs"][model]
             report["models"][model] = summary
@@ -320,18 +363,31 @@ def main():
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--labels", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--models", nargs="+", choices=["rules", *MODELS], default=["rules", "mist", "qwen-modified"])
+    parser.add_argument("--models", nargs="+", choices=["rules", *MODELS], default=None)
     parser.add_argument("--split", default="pilot")
-    parser.add_argument("--context", type=int, choices=[2048, 4096], default=4096)
-    parser.add_argument("--output-tokens", type=int, default=InferenceSettings().output_tokens)
-    parser.add_argument("--port", type=int, default=11434)
+    parser.add_argument("--context", type=int, choices=[2048, 3072, 4096])
+    parser.add_argument("--output-tokens", type=int, default=None)
+    parser.add_argument("--port", type=int)
+    parser.add_argument("--profile", type=Path)
+    parser.add_argument("--concurrency", type=int, default=1)
     args = parser.parse_args()
-    if args.output_tokens < 1:
+    if args.output_tokens is not None and args.output_tokens < 1:
         parser.error("--output-tokens must be positive")
     try:
-        settings = InferenceSettings(context=args.context, output_tokens=args.output_tokens, port=args.port)
-        report = run_benchmark(args.manifest, args.labels, args.output_dir, args.models,
-                               VersionedServingAdapter(OllamaClient(settings)), args.split)
+        if args.profile:
+            if any(x is not None for x in (args.port, args.context, args.output_tokens)):
+                parser.error("Set context, output tokens and port inside the profile")
+            profile = load_profile(args.profile)
+            client = create_client(profile)
+            models = args.models or [profile.alias]
+        else:
+            settings = InferenceSettings(context=args.context or 4096,
+                                         output_tokens=args.output_tokens or InferenceSettings().output_tokens,
+                                         port=args.port or 11434)
+            client = VersionedServingAdapter(OllamaClient(settings))
+            models = args.models or ["rules", "mist", "qwen-modified"]
+        report = run_benchmark(args.manifest, args.labels, args.output_dir, models,
+                               client, args.split, concurrency=args.concurrency)
     except (KeyError, TypeError, OSError, ValueError) as error:
         parser.error(str(error))
     for model, result in report["models"].items():

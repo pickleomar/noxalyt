@@ -1,4 +1,6 @@
 import json
+import os
+from unittest.mock import patch
 import shutil
 import tempfile
 import unittest
@@ -90,6 +92,22 @@ class StatefulWorkflowApiTests(unittest.TestCase):
 
         duplicate = self.client.post(f"/api/workflow-runs/{run_id}/resume")
         self.assertEqual(duplicate.status_code, 409)
+
+    def test_explicit_serving_profile_and_config_mismatch(self):
+        path = ROOT / "experiments/inference/profiles/fake.json"
+        with patch.dict(os.environ, {"NOXALYT_SERVING_PROFILE": str(path)}):
+            app = create_app(self.data, self.db, ROOT, state_store=self.store)
+        case = self.open_case()
+        url = f"/api/cases/{case}/workflow-runs"
+        with TestClient(app) as client:
+            self.assertEqual(client.post(url, json={"model": "phi"}).status_code, 422)
+            response = client.post(url, json={"retrieval_mode": "none"})
+            self.assertEqual(response.status_code, 201)
+            body = response.json()
+            self.assertIn("serving:fake:mist:", body["config"]["serving_config_id"])
+            self.assertEqual(body["status"], "completed")
+            traces = body["result"]["tool_traces"]
+            self.assertTrue(any(t.get("provider") == "fake" for t in traces))
 
     def test_missing_workflow_resources_return_404(self):
         self.assertEqual(

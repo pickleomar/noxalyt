@@ -1,10 +1,4 @@
-"""Deterministic workflow nodes for Phase 3.1.
-
-The nodes establish orchestration, citation validation, retrieval boundaries,
-and checkpoint-safe state transitions. Model-backed analysis is added in the
-later Phase 3 serving slice; these deterministic nodes deliberately avoid
-reading raw incident payloads or executing response actions.
-"""
+"""Checkpoint-safe workflow nodes with optional evidence-only model advice."""
 
 from dataclasses import asdict, dataclass
 from typing import Any, Callable
@@ -18,6 +12,8 @@ from noxalyt.agents.state import (
     safe_provenance,
 )
 from noxalyt.contracts import ActionProposal, RetrievalResult
+from noxalyt.serving import VersionedServingAdapter
+from noxalyt.slm.investigate import InvestigationError
 from noxalyt.tools.gateway import ReadOnlyToolGateway, ThreatIntelLookup, ToolCallResult
 
 
@@ -25,6 +21,7 @@ from noxalyt.tools.gateway import ReadOnlyToolGateway, ThreatIntelLookup, ToolCa
 class NodeDependencies:
     gateway: ReadOnlyToolGateway
     propose_action: bool = False
+    inference: VersionedServingAdapter | None = None
 
 
 _TOOL_LABELS = {
@@ -167,6 +164,43 @@ def _triage(state: dict[str, Any], deps: NodeDependencies, actor: str) -> None:
     )
 
 
+def _model_review(state, client, actor, events, unavailable):
+    # Derive observations locally. Model prose may repeat sensitive data or
+    # contradict the event kind, so checkpoint only validated codes and IDs.
+    groups = {}
+    for event in events:
+        groups.setdefault(event["kind"], []).append(event["evidence_id"])
+    for index, (kind, ids) in enumerate(groups.items()):
+        _append_finding(state, make_finding(
+            f"verified-kind-{index}", "observed",
+            f"Verified {len(ids)} event(s) of kind {kind}.", evidence_ids=ids,
+        ))
+    packet = {"events": events, "unavailable_evidence_count": unavailable}
+    try:
+        result = client.investigate(state["config"]["model"], packet)
+    except InvestigationError as exc:
+        state["limitations"].append("Model investigation unavailable or invalid. Verified facts retained.")
+        metrics, status = exc.metrics, "failed"
+    else:
+        metrics, status = result["metrics"], "ok"
+        decision = result["decision"]
+        cited = list(dict.fromkeys(i for claim in decision["claims"] for i in claim["evidence_ids"]))
+        if metrics["uncited_kinds"]:
+            state["limitations"].append("Model omitted verified event kinds. Review the full evidence.")
+        if decision["limitations"]:
+            state["limitations"].append("Model reported limitations requiring analyst review.")
+        _append_finding(state, make_finding(
+            "model-advice", "recommendation",
+            f"Model assessment: {decision['verdict']} (risk {decision['risk']}). "
+            f"Suggested step: {decision['next_step']}.",
+            evidence_ids=cited,
+        ))
+    fields = {k: metrics[k] for k in ("input_tokens", "output_tokens", "first_visible_token_s",
+              "investigation_s", "uncited_events", "uncited_kinds") if type(metrics.get(k)) in (float, int)}
+    _append_trace(state, tool="inference.investigate", node="investigation", actor=actor,
+                  status=status, provider=client.profile.provider, **fields)
+
+
 def _investigation(state: dict[str, Any], deps: NodeDependencies, actor: str) -> None:
     evidence_ids = list(state.get("evidence_ids", []))
     context = state.get("case_context", {})
@@ -221,6 +255,11 @@ def _investigation(state: dict[str, Any], deps: NodeDependencies, actor: str) ->
                 state["limitations"].append(
                     f"Operational evidence search window was truncated by {truncated} record(s)."
                 )
+            if deps.inference and events:
+                if outcome.value.get("projection") == "safe-evidence-v1":
+                    _model_review(state, deps.inference, actor, events, unavailable + truncated)
+                else:
+                    state["limitations"].append("Model skipped because the evidence projection is unknown.")
         else:
             state["limitations"].append(
                 _tool_limitation(outcome, "evidence.search")

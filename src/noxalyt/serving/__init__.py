@@ -1,6 +1,8 @@
 """Versioned local SLM serving registry and adapter."""
 
 from .adapter import ServingAdapter, VersionedServingAdapter
+from .providers import Profile, create_client, load_profile
+from .vllm import VLLMClient
 from .registry import (
     MODEL_CONFIGS,
     PROMPT_CONFIGS,
@@ -19,6 +21,10 @@ from .registry import (
 )
 
 __all__ = [
+    "Profile",
+    "create_client",
+    "load_profile",
+    "VLLMClient",
     "MODEL_CONFIGS",
     "PROMPT_CONFIGS",
     "PROMPT_TEMPLATE_SHA256",

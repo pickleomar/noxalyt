@@ -149,6 +149,12 @@ def create_foundation_router(
     @router.post("/cases/{case_id}/workflow-runs", status_code=201)
     def start_workflow(case_id: str, payload: dict[str, Any] | None = Body(default=None)):
         case = require_case(case_id)
+        inference = getattr(workflow, "inference", None)
+        if inference is not None:
+            default = inference.config(inference.profile.alias)
+            payload = {"model": default.model_config.alias,
+                       "prompt_version": default.prompt_config.prompt_version,
+                       "serving_config_id": default.serving_config_id, **(payload or {})}
         config = _config_from_payload(payload)
         try:
             #Investigator, investigate this case number, follow these instructions, 

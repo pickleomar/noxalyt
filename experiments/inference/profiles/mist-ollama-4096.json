@@ -1,0 +1,9 @@
+{
+  "provider": "ollama",
+  "alias": "mist",
+  "quantization": "Q4_K_M",
+  "artifact_sha256": "ad16d6d90d1ebcd29f68d3a1315d704789fcf06b8a0ef67b6ca210fe55bc1b3c",
+  "context": 4096,
+  "output_tokens": 512,
+  "timeout": 120
+}
