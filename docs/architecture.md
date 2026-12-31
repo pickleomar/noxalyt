@@ -129,12 +129,12 @@ For a No-RAG experiment, the model still receives the incident evidence defined 
 1. The workflow submits a structured proposal with an action, target, and parameters.
 2. The analyst reviews the proposal and its supporting evidence.
 3. The application forwards the approval or rejection for that exact proposal.
-4. The policy gate records the decision and checks execution conditions.
-5. An approved and validated action reaches the sandbox executor.
-6. The executor performs the restricted lab operation and records its outcome.
-7. Telemetry from the affected environment helps verify the result.
+4. The policy gate validates the proposal and records the decision without executing it.
+5. A separate execution request revalidates approval and content hash before any action.
+6. An approved and validated action reaches the sandbox executor, which records an idempotent receipt.
+7. When a real lab adapter exists, telemetry from the affected environment verifies the result.
 
-A rejection leaves a recorded decision without authorizing execution. If the proposed target or parameters change, approval must apply to the revised proposal before execution.
+A rejection leaves a recorded decision without authorizing execution. If the proposed target or parameters change, approval must apply to the revised proposal before execution. In Phase 4 the only enabled action is the deterministic `sandbox_noop` on `stub-sandbox`; no real lab state is changed.
 
 ### Path D. Evaluate and improve a version
 

@@ -17,8 +17,9 @@ from noxalyt.contracts import (
     InvestigationResult,
     WorkflowConfig,
 )
+from noxalyt.response.policy import proposal_sha256
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _now() -> str:
@@ -119,6 +120,22 @@ _MIGRATIONS = (
             expires_at TEXT NOT NULL
         )""",
     )),
+    (3, (
+        "ALTER TABLE action_proposals ADD COLUMN proposal_sha256 TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE action_proposals ADD COLUMN proposal_version INTEGER NOT NULL DEFAULT 1",
+        "ALTER TABLE approval_decisions ADD COLUMN proposal_sha256 TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE execution_receipts ADD COLUMN proposal_sha256 TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE execution_receipts ADD COLUMN idempotency_key TEXT",
+        "CREATE INDEX IF NOT EXISTS action_proposals_sha256 ON action_proposals(proposal_sha256)",
+        """CREATE UNIQUE INDEX IF NOT EXISTS execution_receipts_idempotency
+           ON execution_receipts(idempotency_key) WHERE idempotency_key IS NOT NULL""",
+        """CREATE TABLE IF NOT EXISTS execution_claims (
+            idempotency_key TEXT PRIMARY KEY,
+            proposal_id TEXT NOT NULL,
+            proposal_sha256 TEXT NOT NULL,
+            claimed_at TEXT NOT NULL
+        )""",
+    )),
 )
 
 
@@ -154,6 +171,56 @@ class SqliteStateStore:
                     "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                     (version, _now()),
                 )
+            self._backfill_proposal_hashes(db)
+
+    @staticmethod
+    def _proposal_from_columns(row) -> ActionProposal:
+        return ActionProposal(
+            proposal_id=row[0],
+            case_id=row[1],
+            action_type=row[2],
+            target=row[3],
+            parameters=_load(row[4]),
+            evidence_ids=_load(row[5]),
+            rationale=row[6],
+            risk=row[7],
+            status=row[8],
+        )
+
+    def _backfill_proposal_hashes(self, db) -> None:
+        """Fill version-3 hashes for proposals created before schema migration 3."""
+        rows = db.execute(
+            """SELECT proposal_id, case_id, action_type, target, parameters_json,
+                      evidence_ids_json, rationale, risk, status, proposal_sha256
+               FROM action_proposals WHERE proposal_sha256 = ''"""
+        ).fetchall()
+        for row in rows:
+            try:
+                digest = proposal_sha256(self._proposal_from_columns(row))
+            except (TypeError, ValueError):
+                continue
+            db.execute(
+                "UPDATE action_proposals SET proposal_sha256 = ?, proposal_version = 1 WHERE proposal_id = ?",
+                (digest, row[0]),
+            )
+        db.execute(
+            """UPDATE approval_decisions
+               SET proposal_sha256 = coalesce((
+                   SELECT action_proposals.proposal_sha256
+                   FROM action_proposals
+                   WHERE action_proposals.proposal_id = approval_decisions.proposal_id
+               ), '')
+               WHERE proposal_sha256 = ''"""
+        )
+        db.execute(
+            """UPDATE execution_receipts
+               SET proposal_sha256 = coalesce((
+                   SELECT action_proposals.proposal_sha256
+                   FROM action_proposals
+                   WHERE action_proposals.proposal_id = execution_receipts.proposal_id
+               ), '')
+               WHERE proposal_sha256 = ''"""
+        )
 
     def schema_versions(self) -> list[int]:
         with closing(self._connect()) as db:
@@ -195,26 +262,71 @@ class SqliteStateStore:
 
     def _upsert_proposal(self, db, run_id: str, created_at: str,
                          proposal: ActionProposal) -> None:
+        digest = proposal_sha256(proposal)
+        existing = db.execute(
+            "SELECT proposal_sha256, proposal_version FROM action_proposals WHERE proposal_id = ?",
+            (proposal.proposal_id,),
+        ).fetchone()
+        if existing is None:
+            db.execute(
+                """INSERT INTO action_proposals
+                   (proposal_id, case_id, run_id, created_at, action_type, target,
+                    parameters_json, evidence_ids_json, rationale, risk, status,
+                    proposal_sha256, proposal_version)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (proposal.proposal_id, proposal.case_id, run_id, created_at,
+                 proposal.action_type, proposal.target, _dump(proposal.parameters),
+                 _dump(proposal.evidence_ids), proposal.rationale, proposal.risk,
+                 proposal.status, digest, 1),
+            )
+            return
+        if existing[0] == digest:
+            # Resuming a workflow must not reset an already-decided proposal.
+            return
         db.execute(
-            """INSERT INTO action_proposals
-               (proposal_id, case_id, run_id, created_at, action_type, target,
-                parameters_json, evidence_ids_json, rationale, risk, status)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-               ON CONFLICT(proposal_id) DO UPDATE SET
-                 case_id = excluded.case_id,
-                 run_id = excluded.run_id,
-                 action_type = excluded.action_type,
-                 target = excluded.target,
-                 parameters_json = excluded.parameters_json,
-                 evidence_ids_json = excluded.evidence_ids_json,
-                 rationale = excluded.rationale,
-                 risk = excluded.risk,
-                 status = excluded.status""",
-            (proposal.proposal_id, proposal.case_id, run_id, created_at,
-             proposal.action_type, proposal.target, _dump(proposal.parameters),
-             _dump(proposal.evidence_ids), proposal.rationale, proposal.risk,
-             proposal.status),
+            """UPDATE action_proposals SET
+                 case_id = ?, run_id = ?, created_at = ?, action_type = ?, target = ?,
+                 parameters_json = ?, evidence_ids_json = ?, rationale = ?, risk = ?,
+                 status = 'proposed', proposal_sha256 = ?, proposal_version = ?
+               WHERE proposal_id = ?""",
+            (proposal.case_id, run_id, created_at, proposal.action_type, proposal.target,
+             _dump(proposal.parameters), _dump(proposal.evidence_ids), proposal.rationale,
+             proposal.risk, digest, existing[1] + 1, proposal.proposal_id),
         )
+
+    def revise_proposal(self, proposal_id: str, proposal: ActionProposal) -> dict[str, Any]:
+        """Replace proposal content with a new version, invalidating old approvals."""
+        if proposal.proposal_id != proposal_id:
+            raise ValueError("proposal identity cannot be changed")
+        current = self.get_proposal(proposal_id)
+        if current is None:
+            raise KeyError(f"Proposal not found: {proposal_id}")
+        if current["status"] in {"executed", "failed"}:
+            raise ValueError("an executed or failed proposal cannot be revised")
+        digest = proposal_sha256(proposal)
+        if digest == current["proposal_sha256"] and current["proposal_hash_valid"]:
+            return current
+        with closing(self._connect()) as db, db:
+            db.execute(
+                """UPDATE action_proposals SET
+                     case_id = ?, action_type = ?, target = ?, parameters_json = ?,
+                     evidence_ids_json = ?, rationale = ?, risk = ?,
+                     status = 'proposed', proposal_sha256 = ?, proposal_version = ?
+                   WHERE proposal_id = ?""",
+                (proposal.case_id, proposal.action_type, proposal.target,
+                 _dump(proposal.parameters), _dump(proposal.evidence_ids), proposal.rationale,
+                 proposal.risk, digest, current["proposal_version"] + 1, proposal_id),
+            )
+        return self.get_proposal(proposal_id)
+
+    def _proposal_row(self, db, proposal_id: str):
+        return db.execute(
+            """SELECT proposal_id, case_id, action_type, target, parameters_json,
+                      evidence_ids_json, rationale, risk, status,
+                      proposal_sha256, proposal_version, run_id, created_at
+               FROM action_proposals WHERE proposal_id = ?""",
+            (proposal_id,),
+        ).fetchone()
 
     def list_workflow_runs(self, case_id: str) -> list[dict[str, Any]]:
         with closing(self._connect()) as db:
@@ -244,93 +356,233 @@ class SqliteStateStore:
 
     def get_proposal(self, proposal_id: str) -> dict[str, Any] | None:
         with closing(self._connect()) as db:
-            row = db.execute(
-                """SELECT proposal_id, case_id, run_id, created_at, action_type,
-                          target, parameters_json, evidence_ids_json, rationale,
-                          risk, status
-                   FROM action_proposals WHERE proposal_id = ?""",
-                (proposal_id,),
-            ).fetchone()
+            row = self._proposal_row(db, proposal_id)
         return self._proposal_from_row(row) if row else None
 
     def list_proposals(self, case_id: str) -> list[dict[str, Any]]:
         with closing(self._connect()) as db:
             rows = db.execute(
-                """SELECT proposal_id, case_id, run_id, created_at, action_type,
-                          target, parameters_json, evidence_ids_json, rationale,
-                          risk, status
+                """SELECT proposal_id, case_id, action_type, target, parameters_json,
+                          evidence_ids_json, rationale, risk, status,
+                          proposal_sha256, proposal_version, run_id, created_at
                    FROM action_proposals WHERE case_id = ?
                    ORDER BY created_at DESC, proposal_id""",
                 (case_id,),
             ).fetchall()
         return [self._proposal_from_row(row) for row in rows]
 
-    @staticmethod
-    def _proposal_from_row(row) -> dict[str, Any]:
+    def _proposal_from_row(self, row) -> dict[str, Any]:
+        proposal = self._proposal_from_columns(row)
+        stored_hash = row[9] or ""
+        try:
+            computed_hash = proposal_sha256(proposal)
+        except (TypeError, ValueError):
+            computed_hash = ""
         return {
-            "proposal_id": row[0], "case_id": row[1], "run_id": row[2],
-            "created_at": row[3], "action_type": row[4], "target": row[5],
-            "parameters": _load(row[6]), "evidence_ids": _load(row[7]),
-            "rationale": row[8], "risk": row[9], "status": row[10],
+            "proposal_id": proposal.proposal_id,
+            "case_id": proposal.case_id,
+            "run_id": row[11],
+            "created_at": row[12],
+            "action_type": proposal.action_type,
+            "target": proposal.target,
+            "parameters": proposal.parameters,
+            "evidence_ids": proposal.evidence_ids,
+            "rationale": proposal.rationale,
+            "risk": proposal.risk,
+            "status": proposal.status,
+            "proposal_sha256": stored_hash,
+            "proposal_version": row[10],
+            "proposal_hash_valid": bool(computed_hash) and computed_hash == stored_hash,
         }
 
     # Approval decisions and execution receipts ------------------------
 
     def save_approval(self, decision: ApprovalDecision, *,
-                      proposal_status: str | None = None) -> None:
-        with closing(self._connect()) as db, db:
-            db.execute(
-                """INSERT INTO approval_decisions
-                   (proposal_id, decision, actor, decided_at, reason)
-                   VALUES (?, ?, ?, ?, ?)""",
-                (decision.proposal_id, decision.decision, decision.actor,
-                 decision.timestamp, decision.reason),
-            )
-            if proposal_status is not None:
-                db.execute(
-                    "UPDATE action_proposals SET status = ? WHERE proposal_id = ?",
-                    (proposal_status, decision.proposal_id),
+                      proposal_status: str | None = None) -> dict[str, Any]:
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                row = self._proposal_row(db, decision.proposal_id)
+                if row is None:
+                    raise KeyError(f"Proposal not found: {decision.proposal_id}")
+                if not isinstance(decision.actor, str) or not decision.actor.strip():
+                    raise ValueError("actor is required")
+                proposal = self._proposal_from_columns(row)
+                current_hash = proposal_sha256(proposal)
+                if row[9] != current_hash:
+                    raise ValueError("proposal content integrity check failed")
+                approval_hash = (
+                    current_hash if decision.proposal_sha256 is None
+                    else decision.proposal_sha256
                 )
+                if approval_hash != current_hash:
+                    raise ValueError("approval does not match current proposal content")
+                if decision.decision not in {"approved", "rejected"}:
+                    raise ValueError("decision must be approved or rejected")
+                if row[8] != "proposed":
+                    raise ValueError("proposal is not awaiting a decision")
+                if proposal_status is not None:
+                    cursor = db.execute(
+                        "UPDATE action_proposals SET status = ? WHERE proposal_id = ? AND status = 'proposed'",
+                        (proposal_status, decision.proposal_id),
+                    )
+                    if cursor.rowcount != 1:
+                        raise ValueError("proposal is not awaiting a decision")
+                db.execute(
+                    """INSERT INTO approval_decisions
+                       (proposal_id, decision, actor, decided_at, reason, proposal_sha256)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (decision.proposal_id, decision.decision, decision.actor,
+                     decision.timestamp, decision.reason, approval_hash),
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return self.get_proposal(decision.proposal_id)
 
     def list_approvals(self, proposal_id: str) -> list[dict[str, Any]]:
         with closing(self._connect()) as db:
             rows = db.execute(
-                """SELECT proposal_id, decision, actor, decided_at, reason
+                """SELECT proposal_id, decision, actor, decided_at, reason, proposal_sha256
                    FROM approval_decisions WHERE proposal_id = ? ORDER BY id""",
                 (proposal_id,),
             ).fetchall()
         return [{
             "proposal_id": row[0], "decision": row[1], "actor": row[2],
-            "timestamp": row[3], "reason": row[4],
+            "timestamp": row[3], "reason": row[4], "proposal_sha256": row[5],
         } for row in rows]
 
-    def save_receipt(self, receipt: ExecutionReceipt, *,
-                     proposal_status: str | None = None) -> None:
+    def _receipt_row(self, db, *, proposal_id: str | None = None,
+                     proposal_sha256_value: str | None = None,
+                     idempotency_key: str | None = None):
+        if idempotency_key is not None:
+            return db.execute(
+                """SELECT proposal_id, status, outcome, verification_refs_json,
+                          created_at, proposal_sha256, idempotency_key
+                   FROM execution_receipts WHERE idempotency_key = ?""",
+                (idempotency_key,),
+            ).fetchone()
+        return db.execute(
+            """SELECT proposal_id, status, outcome, verification_refs_json,
+                      created_at, proposal_sha256, idempotency_key
+               FROM execution_receipts
+               WHERE proposal_id = ? AND proposal_sha256 = ?
+               ORDER BY id LIMIT 1""",
+            (proposal_id, proposal_sha256_value),
+        ).fetchone()
+
+    @staticmethod
+    def _receipt_from_row(row) -> dict[str, Any]:
+        return {
+            "proposal_id": row[0], "status": row[1], "outcome": row[2],
+            "verification_refs": _load(row[3]), "timestamp": row[4],
+            "proposal_sha256": row[5], "idempotency_key": row[6],
+        }
+
+    def get_receipt(self, proposal_id: str, proposal_sha256_value: str) -> dict[str, Any] | None:
+        with closing(self._connect()) as db:
+            row = self._receipt_row(db, proposal_id=proposal_id,
+                                    proposal_sha256_value=proposal_sha256_value)
+        return self._receipt_from_row(row) if row else None
+
+    def claim_execution(self, idempotency_key: str, proposal_id: str,
+                        proposal_sha256_value: str) -> tuple[bool, dict[str, Any] | None]:
+        """Atomically claim one proposal execution; return an existing receipt if present."""
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                existing = self._receipt_row(db, idempotency_key=idempotency_key)
+                if existing is not None:
+                    db.rollback()
+                    return False, self._receipt_from_row(existing)
+                claim = db.execute(
+                    "SELECT 1 FROM execution_claims WHERE idempotency_key = ?",
+                    (idempotency_key,),
+                ).fetchone()
+                if claim is not None:
+                    db.rollback()
+                    return False, None
+                db.execute(
+                    """INSERT INTO execution_claims
+                       (idempotency_key, proposal_id, proposal_sha256, claimed_at)
+                       VALUES (?, ?, ?, ?)""",
+                    (idempotency_key, proposal_id, proposal_sha256_value, _now()),
+                )
+                db.commit()
+                return True, None
+            except Exception:
+                db.rollback()
+                raise
+
+    def release_execution_claim(self, idempotency_key: str) -> None:
         with closing(self._connect()) as db, db:
             db.execute(
-                """INSERT INTO execution_receipts
-                   (proposal_id, status, outcome, verification_refs_json, created_at)
-                   VALUES (?, ?, ?, ?, ?)""",
-                (receipt.proposal_id, receipt.status, receipt.outcome,
-                 _dump(receipt.verification_refs), receipt.timestamp),
+                "DELETE FROM execution_claims WHERE idempotency_key = ?",
+                (idempotency_key,),
             )
-            if proposal_status is not None:
-                db.execute(
-                    "UPDATE action_proposals SET status = ? WHERE proposal_id = ?",
-                    (proposal_status, receipt.proposal_id),
+
+    def save_receipt(self, receipt: ExecutionReceipt, *,
+                     proposal_status: str | None = None) -> dict[str, Any]:
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                row = self._proposal_row(db, receipt.proposal_id)
+                if row is None:
+                    raise KeyError(f"Proposal not found: {receipt.proposal_id}")
+                proposal = self._proposal_from_columns(row)
+                current_hash = proposal_sha256(proposal)
+                if row[9] != current_hash:
+                    raise ValueError("proposal content integrity check failed")
+                receipt_hash = (
+                    current_hash if receipt.proposal_sha256 is None
+                    else receipt.proposal_sha256
                 )
+                if receipt_hash != current_hash:
+                    raise ValueError("execution receipt does not match current proposal content")
+                idempotency_key = receipt.idempotency_key or f"{receipt.proposal_id}:{current_hash}"
+                existing = self._receipt_row(db, idempotency_key=idempotency_key)
+                if existing is not None:
+                    db.rollback()
+                    return self._receipt_from_row(existing)
+                if row[8] != "approved":
+                    raise ValueError("proposal must be approved before execution")
+                db.execute(
+                    """INSERT INTO execution_receipts
+                       (proposal_id, status, outcome, verification_refs_json,
+                        created_at, proposal_sha256, idempotency_key)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (receipt.proposal_id, receipt.status, receipt.outcome,
+                     _dump(receipt.verification_refs), receipt.timestamp,
+                     receipt_hash, idempotency_key),
+                )
+                if proposal_status is not None:
+                    db.execute(
+                        "UPDATE action_proposals SET status = ? WHERE proposal_id = ?",
+                        (proposal_status, receipt.proposal_id),
+                    )
+                db.execute(
+                    "DELETE FROM execution_claims WHERE idempotency_key = ?",
+                    (idempotency_key,),
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        saved = self.get_receipt(receipt.proposal_id, receipt_hash)
+        if saved is None:
+            raise RuntimeError("execution receipt was not persisted")
+        return saved
 
     def list_receipts(self, proposal_id: str) -> list[dict[str, Any]]:
         with closing(self._connect()) as db:
             rows = db.execute(
-                """SELECT proposal_id, status, outcome, verification_refs_json, created_at
+                """SELECT proposal_id, status, outcome, verification_refs_json,
+                          created_at, proposal_sha256, idempotency_key
                    FROM execution_receipts WHERE proposal_id = ? ORDER BY id""",
                 (proposal_id,),
             ).fetchall()
-        return [{
-            "proposal_id": row[0], "status": row[1], "outcome": row[2],
-            "verification_refs": _load(row[3]), "timestamp": row[4],
-        } for row in rows]
+        return [self._receipt_from_row(row) for row in rows]
 
     # Workflow checkpoints and run leases --------------------------------
 

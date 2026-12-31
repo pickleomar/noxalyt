@@ -5,6 +5,13 @@ Phase 1 establishes the stable boundaries for the later SOW phases. It does
 RBAC, dashboard views, or a real lab response. Those replace the deterministic
 stubs through the same interfaces without changing the API/case shapes.
 
+**Later status:** Phase 2 replaced retrieval, Phase 3 added the stateful
+workflow/serving/security slices, and Phase 4 replaced the response stubs with
+the policy gate, allow-list executor, separate approval/execution endpoints,
+idempotent receipts, and local auth/RBAC. The current API is documented in
+[`docs/api.md`](api.md) and the Phase 4 record is
+[`docs/phase-4-completion.md`](phase-4-completion.md).
+
 ## Shared contracts
 
 `src/noxalyt/contracts.py` defines the lab-agnostic contracts:
@@ -23,8 +30,8 @@ not in these shared types.
 |---|---|---|---|
 | Retrieval | `noxalyt.retrieval.RetrievalService` | `FakeRetrievalService` | Phase 2 vector/graph/hybrid service |
 | Workflow | `noxalyt.agents.WorkflowRunner` | `FakeWorkflowRunner` | Phase 3 LangGraph/SLM workflow |
-| Approval | `noxalyt.response.ApprovalGate` | `FakeApprovalGate` | Phase 4 policy/approval gate |
-| Execution | `noxalyt.response.SandboxExecutor` | `FakeSandboxExecutor` | Phase 4 allow-listed sandbox adapter |
+| Approval | `noxalyt.response.ApprovalGate` | `FakeApprovalGate` alias | Phase 4 `PolicyApprovalGate` (implemented) |
+| Execution | `noxalyt.response.SandboxExecutor` | `FakeSandboxExecutor` alias | Phase 4 `AllowListedSandboxExecutor` (implemented; `sandbox_noop` only) |
 | Audit | `noxalyt.llmops.AuditStore` | `SqliteStateStore` | Phase 5 LLMOps experiment store |
 | Case read | `noxalyt.state.CaseStore` | `SqliteStateStore` | remains compatible with existing `cases` table |
 
@@ -34,7 +41,9 @@ The Phase 1 response action is deliberately named `sandbox_noop` and only the
 ## Persistence
 
 `SqliteStateStore` uses the existing analyst case database path
-(`data/local/cases.sqlite3` by default) and adds versioned schema migration 1:
+(`data/local/cases.sqlite3` by default) and adds versioned schema migration 1
+(later phases add migrations 2 and 3 for checkpoints/locks and controlled
+response hashes, claims, and idempotency):
 
 - `schema_migrations`
 - `cases` — unchanged existing schema
@@ -64,9 +73,11 @@ Mounted by `apps.api.main:create_app` through
 - `GET /api/proposals/{proposal_id}`
 - `POST /api/proposals/{proposal_id}/decision`
   - Body: `{"decision": "approved" | "rejected", "actor": "...", "reason": "..."}`
-  - Persists one exact-proposal decision; approved proposals run the fake
-    allow-listed executor and persist a receipt; rejected proposals never
-    execute.
+  - Persists one exact-proposal decision. As of Phase 4 this does **not**
+    execute; an approved proposal requires a separate
+    `POST /api/proposals/{proposal_id}/execute` request (admin role when auth
+    is enabled). See [`docs/api.md`](api.md).
+- `GET /api/proposals/{proposal_id}/receipts`
 - `GET /api/cases/{case_id}/audit-events`
 
 These endpoints are intentionally a foundation skeleton. They do not replace
@@ -74,7 +85,7 @@ the existing dashboard routes or SLM investigation routes.
 
 ## Phase 1 environment check
 
-Checked on 2026-12-23:
+Checked:
 
 - Python `3.14.10`, project `.venv` available.
 - FastAPI `0.168.1`, Uvicorn `0.58.0`, httpx `0.29.0` available in `.venv`.

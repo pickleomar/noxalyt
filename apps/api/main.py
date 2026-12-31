@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -23,6 +23,7 @@ from noxalyt.slm.evidence import verified_record
 from noxalyt.slm.investigate import DASHBOARD_MODELS, InferenceSettings, OllamaClient
 from noxalyt.state.store import SqliteStateStore
 
+from apps.api.auth import LocalAuth, Principal
 from apps.api.foundation_routes import create_foundation_router
 from apps.api.slm_jobs import InvestigationJobs
 
@@ -172,13 +173,16 @@ def _read_record(entry, root):
 
 def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None, slm_client=None,
                state_store=None, retrieval_service=None, workflow_runner=None, approval_gate=None,
-               sandbox_executor=None):
+               sandbox_executor=None, auth=None):
     data_dir = Path(data_dir or os.environ.get("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized"))
     configured_shadow = shadow_dir or os.environ.get("NOXALYT_SHADOW_DIR")
     shadow_dir = Path(configured_shadow).resolve() if configured_shadow else None
     database = Path(database or os.environ.get("NOXALYT_CASE_DB", ROOT / "data/local/cases.sqlite3"))
     evidence_root = Path(evidence_root or os.environ.get("NOXALYT_EVIDENCE_ROOT", ROOT)).resolve()
     web_dir = Path(web_dir or ROOT / "apps/web/dist")
+    auth = auth if auth is not None else LocalAuth.from_env()
+    viewer = auth.dependency("viewer")
+    analyst = auth.dependency("analyst")
     app = FastAPI(title="Noxalyt Analyst Console")
 
     feed = ReviewFeed(data_dir, shadow_dir)
@@ -226,7 +230,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     app.include_router(create_foundation_router(
         database, state_store=store, retrieval_service=retrieval_service,
         workflow_runner=workflow_runner, approval_gate=approval_gate,
-        sandbox_executor=sandbox_executor,
+        sandbox_executor=sandbox_executor, auth=auth,
     ))
 
     jobs = InvestigationJobs(database, client, model, evidence_root)
@@ -257,13 +261,14 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return sorted(records.values(), key=lambda row: (row["triggered_at"], row["alert_id"]), reverse=True)
 
     @app.get("/api/status")
-    def feed_status():
+    def feed_status(_principal: Principal = Depends(viewer)):
         _, status = feed.current()
         return status
 
     @app.get("/api/alerts")
     def list_alerts(q: str = Query("", max_length=128), offset: int = Query(0, ge=0),
-                    limit: int = Query(25, ge=1, le=100)):
+                    limit: int = Query(25, ge=1, le=100),
+                    _principal: Principal = Depends(viewer)):
         alerts, _, _, _ = current_batch()
         needle = q.strip().casefold()
         matches = [a for a in ordered(alerts) if any(needle in a[key].casefold()
@@ -271,22 +276,24 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return {"items": matches[offset:offset + limit], "total": len(matches)}
 
     @app.get("/api/observations")
-    def list_observations(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100)):
+    def list_observations(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
+                          _principal: Principal = Depends(viewer)):
         _, _, _, observations = current_batch()
         return {"items": ordered(observations)[offset:offset + limit], "total": len(observations)}
 
     @app.get("/api/observations/{item_id}")
-    def observation_detail(item_id: str):
+    def observation_detail(item_id: str, _principal: Principal = Depends(viewer)):
         _, _, _, observations = current_batch()
         return {"alert": lookup(observations, item_id, "Observation"), "investigation": None, "case_id": None}
 
     @app.get("/api/observations/{item_id}/evidence/{event_id}")
-    def observation_evidence(item_id: str, event_id: str):
+    def observation_evidence(item_id: str, event_id: str,
+                             _principal: Principal = Depends(viewer)):
         _, _, evidence, observations = current_batch()
         return evidence_response(event_id, lookup(observations, item_id, "Observation"), evidence)
 
     @app.get("/api/alerts/{alert_id}")
-    def alert_detail(alert_id: str):
+    def alert_detail(alert_id: str, _principal: Principal = Depends(viewer)):
         alerts, findings, _, _ = current_batch()
         alert = lookup(alerts, alert_id, "Alert")
         with closing(sqlite3.connect(database)) as db:
@@ -294,12 +301,13 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return {"alert": alert, "investigation": findings.get(alert_id), "case_id": row[0] if row else None}
 
     @app.get("/api/alerts/{alert_id}/evidence/{event_id}")
-    def alert_evidence(alert_id: str, event_id: str):
+    def alert_evidence(alert_id: str, event_id: str, _principal: Principal = Depends(viewer)):
         alerts, _, evidence, _ = current_batch()
         return evidence_response(event_id, lookup(alerts, alert_id, "Alert"), evidence)
 
     @app.post("/api/alerts/{alert_id}/case")
-    def open_case(alert_id: str, response: Response):
+    def open_case(alert_id: str, response: Response,
+                  _principal: Principal = Depends(analyst)):
         if shadow_dir:
             raise HTTPException(409, "Shadow alerts are read-only.")
         alerts, findings, evidence, _ = current_batch()
@@ -322,7 +330,8 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return {"case_id": row[0]}
 
     @app.get("/api/cases")
-    def list_cases(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100)):
+    def list_cases(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
+                   _principal: Principal = Depends(viewer)):
         with closing(sqlite3.connect(database)) as db, db:
             db.execute("BEGIN")
             total = db.execute("SELECT count(*) FROM cases").fetchone()[0]
@@ -337,17 +346,18 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return {"items": items, "total": total}
 
     @app.get("/api/cases/{case_id}")
-    def case_detail(case_id: str):
+    def case_detail(case_id: str, _principal: Principal = Depends(viewer)):
         case = get_case(case_id)
         return {key: value for key, value in case.items() if key != "evidence"}
 
     @app.get("/api/cases/{case_id}/slm-investigations")
-    def saved_investigations(case_id: str):
+    def saved_investigations(case_id: str, _principal: Principal = Depends(viewer)):
         get_case(case_id)
         return {"items": jobs.list(case_id)}
 
     @app.post("/api/cases/{case_id}/slm-investigations", status_code=202)
-    def start_investigation(case_id: str, tasks: BackgroundTasks):
+    def start_investigation(case_id: str, tasks: BackgroundTasks,
+                            _principal: Principal = Depends(analyst)):
         if shadow_dir:
             raise HTTPException(409, "Shadow mode is read-only.")
         case = get_case(case_id)
@@ -358,7 +368,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return job
 
     @app.get("/api/cases/{case_id}/evidence/{event_id}")
-    def case_evidence(case_id: str, event_id: str):
+    def case_evidence(case_id: str, event_id: str, _principal: Principal = Depends(viewer)):
         case = get_case(case_id)
         return evidence_response(event_id, case["alert"], case["evidence"])
 

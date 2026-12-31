@@ -1,7 +1,7 @@
 # Phase 3.4 — Inference optimization experiments
 
-**Status:** Phase 3.4 inference optimization record completed on 2026-12-31
-for the feasible, executed arms. Matched Ollama/vLLM MiST baselines on both
+**Status:** Phase 3.4 inference optimization record completed for the feasible,
+executed arms. Matched Ollama/vLLM MiST baselines on both
 frozen dev/replay corpora, the matched vLLM base-vs-adapted arm on both corpora,
 prefix-caching OFF/ON, CUDA graphs, batching/concurrency 2, and explicit
 `FLASH_ATTN` are recorded below. True KV-cache-off is unsupported by vLLM 0.20;

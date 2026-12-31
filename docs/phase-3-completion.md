@@ -1,7 +1,7 @@
 # Phase 3 completion summary
 
-**Status:** Phase 3 slices 3.1–3.5 are implemented and verified as of
-2026-12-31. One Phase 3 exit-gate item remains only partially met and is
+**Status:** Phase 3 slices 3.1–3.5 are implemented and verified. One Phase 3
+exit-gate item remains only partially met and is
 recorded honestly below: inference latency was measured, but a full six-node
 end-to-end workflow latency measurement is still not compiled. Phase 4
 (controlled response, API/RBAC) is next.
@@ -111,7 +111,7 @@ Details and residual risks are in
 
 ## 4. Verification commands and results
 
-Run from the repository root on 2026-12-31:
+Run from the repository root:
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest discover -s tests

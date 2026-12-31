@@ -1,70 +1,114 @@
-"""Deterministic Phase 1 approval and execution stubs.
+"""Allow-listed controlled-response gate and sandbox executor.
 
-These classes validate the exact proposal/decision contract and an allow-list
-of action types. They do not touch any lab; Phase 4 replaces the fake action
-with an allow-listed, reversible sandbox adapter.
+The historical module name is kept for compatibility. The default executor
+runs only the deterministic ``sandbox_noop`` action and never touches a lab.
+Lab-specific adapters can be supplied to the executor without changing the
+approval or receipt contract.
 """
 
 from datetime import datetime, timezone
 
 from noxalyt.contracts import ActionProposal, ApprovalDecision, ExecutionReceipt
+from noxalyt.response.policy import (
+    PolicyApprovalGate,
+    ProposalValidationError,
+    ResponsePolicy,
+    VALID_DECISIONS,
+    proposal_sha256,
+)
 
-VALID_DECISIONS = {"approved", "rejected"}
 DEFAULT_ALLOWED_ACTIONS = frozenset({"sandbox_noop"})
+DEFAULT_VERIFICATION_REF = "sandbox:noop"
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-class FakeApprovalGate:
-    """Gate that enforces exact proposal decisions and an action allow-list."""
-
-    def __init__(self, allowed_actions=frozenset(DEFAULT_ALLOWED_ACTIONS)):
-        self.allowed_actions = frozenset(allowed_actions)
-
-    def decide(self, proposal: ActionProposal, *, decision: str, actor: str,
-               reason: str | None = None) -> ApprovalDecision:
-        if decision not in VALID_DECISIONS:
-            raise ValueError("decision must be approved or rejected")
-        if not isinstance(actor, str) or not actor.strip():
-            raise ValueError("actor is required")
-        if not proposal.proposal_id or not proposal.case_id:
-            raise ValueError("proposal is missing its identity")
-        if not proposal.action_type or not proposal.target:
-            raise ValueError("proposal is missing its action or target")
-        if proposal.status != "proposed":
-            raise ValueError("proposal is not awaiting a decision")
-        if decision == "approved" and proposal.action_type not in self.allowed_actions:
-            raise ValueError(f"action type is not allow-listed: {proposal.action_type}")
-        return ApprovalDecision(
-            proposal_id=proposal.proposal_id,
-            decision=decision,
-            actor=actor.strip(),
-            timestamp=_now(),
-            reason=reason,
-        )
+def _noop_adapter(proposal: ActionProposal, decision: ApprovalDecision,
+                  idempotency_key: str) -> tuple[str, str, list[str]]:
+    """Perform the explicit no-op sandbox action."""
+    return (
+        "succeeded",
+        "Allow-listed sandbox no-op completed; no lab state changed.",
+        [DEFAULT_VERIFICATION_REF],
+    )
 
 
-class FakeSandboxExecutor:
-    """Execute only the Phase 1 no-op action after an exact approval."""
+class AllowListedSandboxExecutor:
+    """Execute only approved, hash-matching proposals through allowed adapters."""
 
-    def __init__(self, allowed_actions=frozenset(DEFAULT_ALLOWED_ACTIONS)):
-        self.allowed_actions = frozenset(allowed_actions)
+    def __init__(
+        self,
+        policy: ResponsePolicy | None = None,
+        adapters: dict[tuple[str, str], object] | None = None,
+    ):
+        self.policy = policy or ResponsePolicy()
+        self.adapters = dict(adapters or {
+            ("sandbox_noop", "stub-sandbox"): _noop_adapter,
+        })
 
     def execute(self, proposal: ActionProposal, decision: ApprovalDecision) -> ExecutionReceipt:
+        if not isinstance(proposal, ActionProposal):
+            raise ProposalValidationError("proposal must be an ActionProposal")
+        if not isinstance(decision, ApprovalDecision):
+            raise ProposalValidationError("approval decision is required")
         if decision.proposal_id != proposal.proposal_id:
-            raise ValueError("approval decision does not match this proposal")
+            raise ProposalValidationError("approval decision does not match this proposal")
         if decision.decision != "approved":
-            raise ValueError("proposal was not approved")
-        if proposal.action_type not in self.allowed_actions:
-            raise ValueError(f"action type is not allow-listed: {proposal.action_type}")
-        if proposal.target != "stub-sandbox":
-            raise ValueError("target is not allow-listed for this executor")
+            raise ProposalValidationError("proposal was not approved")
+        current_hash = proposal_sha256(proposal)
+        if decision.proposal_sha256 != current_hash:
+            raise ProposalValidationError("approval does not match the current proposal content")
+        self.policy.validate(proposal)
+        adapter = self.adapters.get((proposal.action_type, proposal.target))
+        if adapter is None:
+            raise ProposalValidationError("target is not allow-listed for execution")
+        idempotency_key = f"{proposal.proposal_id}:{current_hash}"
+        try:
+            status, outcome, verification_refs = adapter(proposal, decision, idempotency_key)
+        except Exception as exc:  # adapters fail closed; do not leak provider text
+            status, outcome, verification_refs = (
+                "failed",
+                f"Sandbox adapter failed ({type(exc).__name__}).",
+                [],
+            )
+        if status not in {"succeeded", "failed"}:
+            status = "failed"
+            outcome = "Sandbox adapter returned an invalid status."
+            verification_refs = []
+        if not isinstance(outcome, str) or not outcome.strip():
+            outcome = "Sandbox adapter returned an empty outcome."
+            status = "failed"
+        if (not isinstance(verification_refs, list)
+                or not all(isinstance(item, str) and item.strip() for item in verification_refs)):
+            status = "failed"
+            outcome = "Sandbox adapter returned invalid verification references."
+            verification_refs = []
+        if status == "succeeded" and not verification_refs:
+            status = "failed"
+            outcome = "Sandbox adapter returned no verification reference."
         return ExecutionReceipt(
             proposal_id=proposal.proposal_id,
-            status="succeeded",
-            outcome=f"Stub sandbox action completed for {proposal.action_type}.",
-            verification_refs=["stub:noop"],
+            status=status,
+            outcome=outcome.strip(),
+            verification_refs=list(verification_refs),
             timestamp=_now(),
+            proposal_sha256=current_hash,
+            idempotency_key=idempotency_key,
         )
+
+
+# Backwards-compatible names used by early Phase 1 tests and callers.
+FakeApprovalGate = PolicyApprovalGate
+FakeSandboxExecutor = AllowListedSandboxExecutor
+
+__all__ = [
+    "AllowListedSandboxExecutor",
+    "DEFAULT_ALLOWED_ACTIONS",
+    "DEFAULT_VERIFICATION_REF",
+    "FakeApprovalGate",
+    "FakeSandboxExecutor",
+    "PolicyApprovalGate",
+    "VALID_DECISIONS",
+]

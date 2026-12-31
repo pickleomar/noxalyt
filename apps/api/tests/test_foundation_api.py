@@ -63,6 +63,10 @@ class FoundationApiTests(unittest.TestCase):
         self.assertEqual(proposal_before["approvals"], [])
         self.assertEqual(proposal_before["receipts"], [])
 
+        proposal_hash = proposal_before["proposal"]["proposal_sha256"]
+        self.assertEqual(len(proposal_hash), 64)
+        self.assertTrue(proposal_before["proposal"]["proposal_hash_valid"])
+
         decision = self.client.post(
             f"/api/proposals/{proposal_id}/decision",
             json={"decision": "approved", "actor": "analyst-1", "reason": "Reviewed stub flow."},
@@ -70,15 +74,33 @@ class FoundationApiTests(unittest.TestCase):
         self.assertEqual(decision.status_code, 200)
         decided = decision.json()
         self.assertEqual(decided["decision"]["decision"], "approved")
-        self.assertEqual(decided["proposal"]["status"], "executed")
-        self.assertEqual(decided["receipt"]["status"], "succeeded")
-        self.assertEqual(decided["receipt"]["verification_refs"], ["stub:noop"])
+        self.assertEqual(decided["decision"]["proposal_sha256"], proposal_hash)
+        self.assertEqual(decided["proposal"]["status"], "approved")
+        self.assertIsNone(decided["receipt"])
+        self.assertEqual(self.client.get(f"/api/proposals/{proposal_id}").json()["receipts"], [])
 
         duplicate = self.client.post(
             f"/api/proposals/{proposal_id}/decision",
             json={"decision": "rejected", "actor": "analyst-1"},
         )
         self.assertEqual(duplicate.status_code, 409)
+
+        executed = self.client.post(f"/api/proposals/{proposal_id}/execute")
+        self.assertEqual(executed.status_code, 200)
+        body = executed.json()
+        self.assertFalse(body["idempotent"])
+        self.assertEqual(body["proposal"]["status"], "executed")
+        self.assertEqual(body["receipt"]["status"], "succeeded")
+        self.assertEqual(body["receipt"]["verification_refs"], ["sandbox:noop"])
+        self.assertEqual(body["receipt"]["proposal_sha256"], proposal_hash)
+        self.assertEqual(body["receipt"]["idempotency_key"], f"{proposal_id}:{proposal_hash}")
+        replay = self.client.post(f"/api/proposals/{proposal_id}/execute")
+        self.assertEqual(replay.status_code, 200)
+        self.assertTrue(replay.json()["idempotent"])
+        self.assertEqual(replay.json()["receipt"], body["receipt"])
+        receipts = self.client.get(f"/api/proposals/{proposal_id}/receipts").json()["items"]
+        self.assertEqual(len(receipts), 1)
+        self.assertEqual(receipts[0]["idempotency_key"], f"{proposal_id}:{proposal_hash}")
 
         events = self.client.get(f"/api/cases/{case_id}/audit-events").json()["items"]
         self.assertEqual([event["event_type"] for event in events], [
