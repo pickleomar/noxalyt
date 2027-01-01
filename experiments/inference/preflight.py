@@ -39,7 +39,7 @@ def build_packets(manifest_path: Path, split: str):
     if len({case["id"] for case in selected}) != len(selected):
         raise ValueError("Case IDs must be unique within a split.")
     projection = manifest.get("projection", "default")
-    if projection not in {"default", "web-audit-v1"}:
+    if projection not in {"default", "web-audit-v1", "web-audit-v2"}:
         raise ValueError("Unknown investigation evidence projection.")
     packets = []
     for case in selected:
@@ -49,13 +49,21 @@ def build_packets(manifest_path: Path, split: str):
             for key, value in evidence.items()
             if key not in case.get("omit", [])
         }
+        alert_priority = {
+            key: case[key]
+            for key in ("anchor_event_id", "trigger_event_id", "priority_event_ids")
+            if key in case
+        }
         packet = build_packet(
             case["evidence_ids"],
             available,
             ROOT,
             web_audit=projection == "web-audit-v1",
+            projection=projection if projection != "default" else None,
+            priority_ids=case.get("priority_event_ids"),
+            alert=alert_priority or None,
         )
-        if projection == "web-audit-v1" and packet["unavailable_evidence_count"]:
+        if projection in {"web-audit-v1", "web-audit-v2"} and packet["unavailable_evidence_count"]:
             raise ValueError(f"Unavailable observations in {case['id']}.")
         packets.append((case, packet))
     return manifest, projection, packets

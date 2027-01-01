@@ -82,7 +82,7 @@ rather than high held-out detection accuracy.
 | Analyst API and session | `apps/api/main.py`, `config.py`, `__main__.py`, `catalog.py`, `serving_manager.py`, `serving_routes.py`, `auth.py`, `foundation_routes.py`, `audit_routes.py`, `knowledge_routes.py`, `graph_intelligence_routes.py` | Root `.env` launcher, HTTP contracts, local bearer RBAC, SPA serving, source catalog/scoping, case/workflow/response/audit/serving/graph routes. |
 | Case and workflow state | SQLite `data/local/cases.sqlite3`, migrations 1–5 (`src/noxalyt/state/store.py`, `src/noxalyt/llmops/store.py`) | Source-scoped cases, runtime app settings, workflow runs/checkpoints, proposals, approvals, receipts, execution claims, audit events, LLMOps runs/config versions. |
 | AI investigation | `src/noxalyt/agents/`, `src/noxalyt/slm/`, `src/noxalyt/retrieval/` | Deterministic six-node workflow with optional advisory model, read-only gateway, approved knowledge retrieval, strict output validation. |
-| Knowledge stores | `data/knowledge/sources/`, ignored vector index, local Neo4j | 10 approved documents/chunks; SQLite/NumPy vector index with local embeddings; reference corpus and observed graph projection. |
+| Knowledge stores | `data/knowledge/sources/`, ignored vector index, local Neo4j | 68 approved documents/chunks; SQLite/NumPy vector index with local embeddings; reference corpus and observed graph projection. |
 | Controlled response | `src/noxalyt/response/policy.py`, `fake.py` (real policy/executor implementations), `service.py` | Allow-list validation, canonical proposal hash, decision/execution separation, idempotent receipts, `sandbox_noop` only. |
 | Analyst console | `apps/web/src` (React/TypeScript/Vite/Cytoscape.js) | Modular `Cases` (with multi-lab source selector), `Knowledge Graph`, `Graph Intelligence`, `LLMOps & Audit`, and `Inference` workspaces with auth/session gating. |
 | LLMOps/audit | `src/noxalyt/llmops/` and audit tables | Canonical config identities, redacted run registration/ingestion, aggregate metrics/provenance, audit query APIs. |
@@ -99,11 +99,15 @@ network service.
   index/graph, audit/checkpoint records, LLMOps registry/projections, or graph
   projections.
 - Verified evidence packets obey `MAX_RECORDS=32`, `MAX_VIEW_BYTES=6000`, and
-  truthful `unavailable_evidence_count`; benchmark cases recorded
+  truthful `unavailable_evidence_count`; the versioned
+  `web-audit-v2`/`safe-evidence-v2` projection additionally prioritizes alert
+  anchors/triggers and high-signal records and reports verified-but-omitted
+  records separately. Existing v1 benchmark cases recorded
   `unavailable_evidence_count == 0`.
-- The model gets only the fixed `case-investigation-v4` system prompt and the
-  allow-listed pseudonymized `safe-evidence-v1` JSON packet. It has no
-  free-form chat endpoint, no tool-call role, and no action-execution path.
+- The model gets only the fixed `case-investigation-v4` system prompt and an
+  allow-listed pseudonymized evidence JSON packet (legacy `safe-evidence-v1` or
+  versioned `safe-evidence-v2`). It has no free-form chat endpoint, no
+  tool-call role, and no action-execution path.
 - Observed graph facts require valid evidence IDs; model hypotheses, missing
   evidence, raw payload fields, and secret-like values are rejected.
 - Browser bearer tokens are stored only in tab `sessionStorage`
@@ -137,9 +141,11 @@ migration 5 adds source-scoped cases and persisted runtime app settings.
 
 ### Phase 2 — approved knowledge, retrieval, and graph
 
-- Approved corpus: 10 documents, 10 deterministic chunks, source snapshot
-  SHA-256 `0b46b995c8fedb7f3c83a06ea24da479fec5017767c01548baf8061620cfabba`
-  (runbooks, curated ATT&CK/CWE/CVE references, synthetic safe threat-intel
+- Approved corpus: 68 documents, 68 deterministic chunks, source snapshot
+  SHA-256 `e2d08bb7eec09587dcbc3c1b7906e0cf480e6fbe936db0916934e81054fc8586`
+  (10 runbooks, 6 ATT&CK techniques, 15 CWEs, 9 OWASP guidance records, 27
+  curated CVE/advisory records for Log4j, PyJWT/JWT libraries, Flask,
+  cryptography, OpenSSH, and NGINX, plus 1 synthetic safe threat-intel
   fixture). No raw telemetry or secrets are in the corpus.
 - Ingestion redacts secret forms before hashing/indexing/graph storage and
   rejects unapproved/draft sources and tampered content hashes.
@@ -147,9 +153,9 @@ migration 5 adds source-scoped cases and persisted runtime app settings.
   plus SQLite/NumPy vector index; Neo4j reference knowledge graph.
 - Four-mode retrieval service: `none`, `vector`, `graph`, `hybrid`, with
   provenance/citation coverage and scope filtering.
-- Development retrieval evaluation: **16/16 cases passed**, average
-  provenance/citation coverage **1.000** across `none` (1), `vector` (6),
-  `graph` (5), and `hybrid` (4) cases. This is a small synthetic development
+- Development retrieval evaluation: **36/36 cases passed**, average
+  provenance/citation coverage **1.000** across `none` (1), `vector` (24),
+  `graph` (6), and `hybrid` (5) cases. This is a small synthetic development
   suite, not a held-out retrieval benchmark.
 
 ### Phase 3 — stateful investigation, tools, serving, and security
@@ -240,9 +246,11 @@ migration 5 adds source-scoped cases and persisted runtime app settings.
 | Corpus / suite | Split / purpose | Size | Notes |
 | --- | --- | ---: | --- |
 | SSH sample capture | Local demonstration / detection | Small sample | Raw capture normalized to events, alerts, evidence mapping, investigations. |
-| ENPCS replay | `enpcs-replay`, `web-audit-v1` | 11 cases, 2 captures | 7 `routine`, 4 `review`, 0 `insufficient_evidence`; dev/replay only. |
-| Market-lab replay | `lab-replay`, `web-audit-v1` | 45 cases, 3 captures | 9 `routine`, 21 `review`, 15 `insufficient_evidence`; dev/replay only. |
-| Retrieval development suite | `retrieval-development-v1` | 16 cases | Synthetic retrieval/provenance checks across four modes. |
+| ENPCS replay (legacy baseline) | `enpcs-replay`, `web-audit-v1` | 11 cases, 2 archived captures | 7 `routine`, 4 `review`, 0 `insufficient_evidence`; dev/replay only; manifest and results retained. |
+| Market-lab replay (legacy baseline) | `lab-replay`, `web-audit-v1` | 45 cases, 3 archived captures | 9 `routine`, 21 `review`, 15 `insufficient_evidence`; dev/replay only; manifest and results retained. |
+| ENPCS replay v2 | `enpcs-replay`, `web-audit-v2` | 11 cases, 2 fresh instrumented captures | Built and packet-verified: 83 events, 0 unavailable, 4 omitted, max 5,875 bytes; live-model scores pending separate serving. |
+| Market-lab replay v2 | `lab-replay`, `web-audit-v2` | 45 cases, 3 archived captures | Built and packet-verified from existing annotated captures: 270 events, 0 omitted/unavailable, max 5,656 bytes; fresh capture verifies new `method`/`route` instrumentation; live-model scores pending separate serving. |
+| Retrieval development suite | `retrieval-development-v1` | 36 cases | Synthetic retrieval/provenance checks across four modes, including CWE/OWASP/CVE/runbook topics. |
 | Security fixtures | Adversarial containment | 7 agent-security + retrieval/response/graph tests | Deterministic hostile canaries; no live model ASR. |
 | Held-out ENPCS files | Available local manifest/labels | 8 routine control cases | Not executed; no held-out score claimed. The manifest's referenced capture/evidence index (`data/local/web/runs/enpcs-20261221T200533Z/normalized/web-evidence.json`) is absent, and the labels cover only routine controls. |
 
@@ -328,7 +336,7 @@ default CUDA-graph arm within noise.
 | --- | --- | --- |
 | Qwen vs Phi | Not run | No Phi model artifact was available in this environment; historical `qwen-modified` results are a separate abliterated comparator, not Phi. |
 | Base vs fine-tuned/adapted | Run on dev/replay | Qwen3-8B-Base vs fully adapted MiST-8B-DPO with matched vLLM protocol; see §5.1. |
-| No-RAG vs vector vs graph vs hybrid | Partially run | Retrieval service dev evaluation 16/16 passed across all four modes; workflow tests verify all four modes in single/multi modes. End-to-end LLM verdict-accuracy comparison by retrieval mode was not run. |
+| No-RAG vs vector vs graph vs hybrid | Partially run | Retrieval service dev evaluation 36/36 passed across all four modes; workflow tests verify all four modes in single/multi modes. End-to-end LLM verdict-accuracy comparison by retrieval mode was not run. |
 | FP16 vs INT8/INT4 | Not run | MiST is fixed at Q4_K_M; no alternate precision artifacts were available. No quantization comparison is claimed. |
 | KV cache | Partially run | Explicit prefix-caching OFF/ON and CUDA-graph arms completed; true KV-cache-off is unsupported in vLLM 0.20; FP8 KV-cache dtype not run. |
 | Single-agent vs multi-agent | Mechanism verified, not benchmarked | Same frozen workflow config/contract runs in both modes with role-specific attribution; no separate quality/latency comparison was run. |
@@ -360,9 +368,10 @@ relationships and never read reference documents, model hypotheses, password
 material, or secrets. On the bundled single-account/single-host sample, some
 structural rules produce findings while several security rules honestly return
 `insufficient_data`/`no_match`; no data was fabricated to force matches. The
-current projector emits authentication/connection entities and relationships
-only, so role/privilege-change, DNS-resolution, process, and multi-host
-telemetry rules remain gated on future allow-listed projection inputs.
+projector now emits Role/Privilege entities only from validated token/section
+fields and Domain/Process entities only from genuine explicit DNS resolver or
+process telemetry, never inferred from HTTP fetch targets; when those explicit
+inputs are absent, dependent rules continue to report gaps honestly.
 
 ## 7. Security and governance summary
 
@@ -371,8 +380,9 @@ direct prompt injection, indirect evidence injection, RAG/reference poisoning,
 jailbreaks, data leakage, insecure tool use, excessive agency, output/action
 validation, and auditability.
 
-Focused security/graph containment suites passed **35 tests**. Full local
-suites passed: core **174 tests OK** (`skipped=2` optional FastEmbed/Neo4j
+Focused security/graph containment suites passed **35 tests** and focused
+version 2 evidence/ENPCS/shadow tests passed **11 tests**. Full local suites
+passed: core **203 tests OK** (`skipped=2` optional FastEmbed/Neo4j
 environment-gated tests) and API **45 tests OK**; focused state/catalog/serving/
 config suites passed **19 tests**. The frontend production build passes
 TypeScript checking and Vite bundling; headless browser checks exercised the
@@ -409,11 +419,13 @@ Security claims are containment/control claims unless explicitly measured:
    FP8 KV cache, fresh held-out replay (missing capture/evidence index and
    routine-only local labels), full six-node live workflow latency, semantic
    claim grading, and live-model ASR remain unrun/deferred.
-4. **Graph telemetry coverage.** Role/privilege changes, DNS resolutions,
-   process events, and multi-host authentication are not yet projected;
-   dependent security rules report data gaps honestly.
-5. **Live monitoring partial.** Web shadow polling exists; SSH is batch-only;
-   ENPCS is not wired to a live journal; live workflow monitoring is not
+4. **Graph telemetry coverage.** Role/privilege changes and DNS/process
+   telemetry are projected only when explicit allow-listed normalized inputs
+   exist; HTTP fetch targets are never treated as DNS, and archived captures
+   lacking new instrumentation are not edited. Dependent security rules report
+   data gaps honestly when telemetry is absent.
+5. **Live monitoring partial.** Market and ENPCS web shadow polling exist with
+   read-only shadow cases; SSH is batch-only; live workflow monitoring is not
    comprehensive.
 6. **Controlled response scope.** Only the deterministic no-op sandbox action
    is enabled. Real reversible lab actions and post-action verification remain
@@ -450,12 +462,14 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src .venv/bin/python -m unittest \
   tests.test_store_settings apps.api.tests.test_catalog_api \
   apps.api.tests.test_serving_api apps.api.tests.test_config_api -q
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest tests.test_web_audit_v2 -q
 npm --prefix apps/web run build
 ```
 
-Latest local results: core **174 tests OK** (`skipped=2`), API **45 tests OK**,
+Latest local results: core **203 tests OK** (`skipped=2`), API **45 tests OK**,
 focused graph suite **22 tests OK**, focused security/graph containment **35
-tests OK**, and focused state/catalog/serving/config suite **19 tests OK**. The two skipped core tests are optional real FastEmbed and Neo4j
+tests OK**, focused version 2 evidence/ENPCS/shadow **11 tests OK**, and focused
+state/catalog/serving/config suite **19 tests OK**. The two skipped core tests are optional real FastEmbed and Neo4j
 integration tests requiring environment setup. The Neo4j integration test
 replaces the reference corpus and writes a temporary observed case, so run it
 only against a disposable graph database:

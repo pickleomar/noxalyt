@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, useResource } from '../api';
-import { GraphCanvas } from '../components/GraphCanvas';
 import { JsonBlock, Notice, Pill } from '../components';
 import { Link, useLocation } from '../router';
 import {
@@ -8,6 +7,8 @@ import {
   type GraphExpandResponse, type GraphNode,
 } from '../graph';
 import { segment, stamp } from '../types';
+
+const GraphCanvas = lazy(()=>import('../components/GraphCanvas').then(m=>({default:m.GraphCanvas})));
 
 type EntityRow = GraphNode & { degree?: { in: number; out: number; total: number }; search_rank?: number };
 type EntitySearchResponse = {
@@ -106,7 +107,7 @@ function GraphTableFallback({ graph, selectedNodeId, selectedEdgeId, onSelectNod
         <div className="table-scroll">
           <table className="data-table">
             <thead><tr><th>ID</th><th>Type</th><th>Scope</th><th>Name</th><th>Evidence</th></tr></thead>
-            <tbody>{graph.nodes.map(node => <tr key={node.id} className={selectedNodeId === node.id ? 'selected-row' : ''}
+            <tbody>{graph.nodes.map(node => <tr key={node.id} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")onSelectNode(node.id)}} className={selectedNodeId === node.id ? 'selected-row' : ''}
               onClick={() => onSelectNode(node.id)}>
               <td className="mono">{node.id}</td>
               <td>{node.type}</td>
@@ -122,7 +123,7 @@ function GraphTableFallback({ graph, selectedNodeId, selectedEdgeId, onSelectNod
         <div className="table-scroll">
           <table className="data-table">
             <thead><tr><th>ID</th><th>Type</th><th>Source</th><th>Target</th><th>Evidence</th></tr></thead>
-            <tbody>{graph.edges.map(edge => <tr key={edge.id} className={selectedEdgeId === edge.id ? 'selected-row' : ''}
+            <tbody>{graph.edges.map(edge => <tr key={edge.id} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")onSelectEdge(edge.id)}} className={selectedEdgeId === edge.id ? 'selected-row' : ''}
               onClick={() => onSelectEdge(edge.id)}>
               <td className="mono">{edge.id.slice(0, 14)}…</td>
               <td>{edge.type}</td>
@@ -247,6 +248,7 @@ export function KnowledgeView() {
       setGraphScope(data.scope || scope);
       setLastCounts(data.counts);
       setSelectedNodeId(current => {
+        if (matchMedia('(max-width:1100px)').matches && !current) return null;
         if (mode === 'merge' && current) return current;
         return data.nodes.some(node => node.id === current) ? current : (roots[0] ?? null);
       });
@@ -315,6 +317,13 @@ export function KnowledgeView() {
     setSelectedNodeId(null);
   }
 
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){
+      if(e.key==='Escape'&&!document.querySelector('dialog[open],.access-panel'))selectNode(null)
+    }
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape)
+  },[])
   function resetFilters() {
     setQuery('');
     setEntityTypes([]);
@@ -337,9 +346,7 @@ export function KnowledgeView() {
   return <div className="page knowledge-page">
     <header className="page-header">
       <div>
-        <p className="eyebrow">Read-only graph workspace</p>
         <h1>Knowledge Graph Explorer</h1>
-        <p className="page-lede">Global entity search, bounded multi-hop expansion, and provenance over observed evidence and curated reference knowledge. Stable IDs are shown; raw Neo4j element IDs are never exposed.</p>
       </div>
       <div className="inline-actions">
         <Link className="secondary button-link" to={`/graph-intelligence?scope=${scope}`}>Open Graph Intelligence</Link>
@@ -350,11 +357,11 @@ export function KnowledgeView() {
       <aside className="explorer-sidebar" aria-label="Graph search and filters">
         <section className="panel">
           <div className="panel-heading">
-            <h2>Global search & filters</h2>
+            <h2>Entity search</h2>
             <button className="link-button" onClick={resetFilters}>Reset</button>
           </div>
           <div className="filter-grid">
-            <label className="field field-wide">Search entities
+            <label className="field field-wide">Name or property
               <input type="search" maxLength={200} value={query} placeholder="Name, key, type, or property value"
                 onChange={event => { setQuery(event.target.value); setPage(0); }} />
             </label>
@@ -365,6 +372,7 @@ export function KnowledgeView() {
                 <option value="reference">reference</option>
               </select>
             </label>
+            <details className="field-wide"><summary>Time, types & properties</summary><div className="filter-grid">
             <label className="field">Time from (UTC ISO)
               <input value={timeFrom} placeholder="2027-01-01T00:00:00Z"
                 onChange={event => { setTimeFrom(event.target.value); setPage(0); }} />
@@ -402,12 +410,12 @@ export function KnowledgeView() {
                     setPropertyRows(next);
                     setPage(0);
                   }} />
-                <button className="icon-button" aria-label="Remove property filter"
+                <button className="icon-button" title="Remove property filter" aria-label="Remove property filter"
                   onClick={() => setPropertyRows(rows => rows.length === 1 ? [{ key: '', value: '' }] : rows.filter((_, i) => i !== index))}>×</button>
               </div>)}
               {propertyRows.length < 4 && <button className="secondary small" onClick={() => setPropertyRows(rows => [...rows, { key: '', value: '' }])}>Add property filter</button>}
             </div>
-          </div>
+          </div></details></div>
           {catalog.error && <Notice error>{catalog.error}</Notice>}
           <div className="explorer-toolbar below-filter">
             <label className="field">Depth
@@ -522,7 +530,7 @@ export function KnowledgeView() {
           <p>Search for an entity, choose a connected entity, or open a real entity ID from Graph Intelligence to expand its neighborhood. Interactive Cytoscape.js rendering includes a table and adjacency fallback.</p>
         </div> : <>
           {viewMode === 'graph' && !engineError && <div className="graph-card panel">
-            <GraphCanvas
+            <Suspense fallback={<Notice>Loading graph engine…</Notice>}><GraphCanvas
               nodes={graph.nodes}
               edges={graph.edges}
               selectedNodeId={selectedNodeId}
@@ -531,7 +539,7 @@ export function KnowledgeView() {
               onSelectEdge={selectEdge}
               onExpandNode={id => void expandOneHop(id)}
               onEngineError={() => { setEngineError(true); setViewMode('table'); }}
-            />
+            /></Suspense>
             <div className="graph-legend" aria-label="Graph legend">
               {[...new Set(graph.nodes.map(node => node.type))].sort().map(type => <span key={type} className="legend-item">
                 <span className="type-dot" style={{ background: nodeColor(type) }} aria-hidden="true" />{type}
@@ -543,18 +551,17 @@ export function KnowledgeView() {
           {showingFallback && <div className="panel"><GraphTableFallback graph={graph} selectedNodeId={selectedNodeId}
             selectedEdgeId={selectedEdgeId} onSelectNode={selectNode} onSelectEdge={selectEdge} /></div>}
         </>}
-        <section className="panel graph-help">
-          <h2>How to use this explorer</h2>
+        <details className="graph-help"><summary>Graph controls and provenance</summary>
           <ul>
-            <li>Use <strong>Global search & filters</strong> to combine text, entity type, relationship type, UTC time bounds, and key:value property filters.</li>
+            <li>Use <strong>Entity search</strong> to combine text, entity type, relationship type, UTC time bounds, and key:value property filters.</li>
             <li>Select one or more roots, then <strong>Explore selected</strong> for a bounded expansion. Double-click a node in Cytoscape.js to merge one additional hop.</li>
             <li><strong>Connected-entity discovery</strong> ranks entities by relationship degree without requiring a text search.</li>
             <li>Every node and relationship exposes stable IDs and provenance; the explorer is read-only and does not execute investigations, approvals, or actions.</li>
           </ul>
-        </section>
+        </details>
       </main>
 
-      <aside className="explorer-inspector" aria-label="Entity and relationship inspector">
+      {(selectedNodeId||selectedEdgeId)&&<aside className="explorer-inspector" aria-label="Entity and relationship inspector">
         <section className="panel inspector-panel">
           <div className="panel-heading">
             <h2>{selectedEdge ? 'Relationship inspector' : 'Entity inspector'}</h2>
@@ -623,7 +630,7 @@ export function KnowledgeView() {
             </div>
           </div>}
         </section>
-      </aside>
+      </aside>}
     </div>
   </div>;
 }

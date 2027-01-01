@@ -78,11 +78,13 @@ CASES = [
 ]
 
 
-def build(output):
-    manifest = {"projection": "web-audit-v1", "cases": []}
+def build(output, projection="web-audit-v1", benign=BENIGN, attacked=ATTACKED):
+    if projection not in {"web-audit-v1", "web-audit-v2"}:
+        raise ValueError("unsupported ENPCS replay projection")
+    manifest = {"projection": projection, "cases": []}
     labels = {}
     for spec in CASES:
-        run = spec["group"]
+        run = benign if spec["group"] == BENIGN else attacked
         root = RUNS / run
         index_path = root / "normalized/web-evidence.json"
         evidence = json.loads(index_path.read_text())
@@ -95,27 +97,52 @@ def build(output):
                     continue
                 indexed[path.name, ref["line"]] = evidence_id
         app_records = (root / "raw/application.jsonl").read_text().splitlines()
+        app_rows = [json.loads(line) for line in app_records]
         nginx_records = (root / "raw/nginx.jsonl").read_text().splitlines()
         for line_number, text in enumerate(nginx_records, 1):
             if evidence_id := indexed.get(("nginx.jsonl", line_number)):
                 request_id = json.loads(text).get("request_id")
                 if request_id:
                     proxy[request_id].append(evidence_id)
+        # The reviewed line numbers describe the legacy capture layout. Newer
+        # overlays append JWT metadata events; map them back to the same
+        # semantic records without touching archived raw files.
+        instrumentation_kinds = {"jwt_accepted", "jwt_rejected"}
+        legacy_lines = [
+            line_number for line_number, row in enumerate(app_rows, 1)
+            if row.get("event_type") not in instrumentation_kinds
+        ]
+        jwt_by_request = defaultdict(list)
+        for line_number, row in enumerate(app_rows, 1):
+            if row.get("event_type") not in instrumentation_kinds:
+                continue
+            request_id = row.get("request_id")
+            evidence_id = indexed.get(("application.jsonl", line_number))
+            if request_id and evidence_id:
+                jwt_by_request[request_id].append(evidence_id)
 
         ids = []
         kinds = []
-        for line_number in spec["lines"]:
+        for legacy_line in spec["lines"]:
+            if not 1 <= legacy_line <= len(legacy_lines):
+                raise ValueError(f"Missing application line {legacy_line} in {run}.")
+            line_number = legacy_lines[legacy_line - 1]
             evidence_id = indexed["application.jsonl", line_number]
             raw = verified_record(evidence[evidence_id], ROOT)
             if raw is None or raw["record"] != app_records[line_number - 1]:
                 raise ValueError(f"Unverified application record in {run} at line {line_number}.")
             data = json.loads(raw["record"])
             kinds.append(data["event_type"])
-            for item in [evidence_id, *proxy.get(data.get("request_id"), [])]:
+            related = list(proxy.get(data.get("request_id"), []))
+            if projection == "web-audit-v2":
+                related.extend(jwt_by_request.get(data.get("request_id"), []))
+            for item in [evidence_id, *related]:
                 if item not in ids:
                     ids.append(item)
-        packet = build_packet(ids, evidence, ROOT, web_audit=True)
-        if packet["unavailable_evidence_count"] or len(packet["events"]) != len(ids):
+        packet = build_packet(ids, evidence, ROOT, projection=projection)
+        if packet["unavailable_evidence_count"] or (
+            projection == "web-audit-v1" and len(packet["events"]) != len(ids)
+        ):
             raise ValueError(f"Incomplete packet for {spec['id']}: {len(ids)} ids, {len(packet['events'])} events, "
                              f"unavailable={packet['unavailable_evidence_count']}")
         size = len(json.dumps(packet["events"], ensure_ascii=True).encode())
@@ -128,7 +155,9 @@ def build(output):
         labels[spec["id"]] = {
             "verdict": spec["verdict"], "family": spec["family"], "rationale": spec["rationale"],
         }
-        print(f"{spec['id']}: ids={len(ids)} events={len(packet['events'])} bytes={size} kinds={kinds}")
+        omitted = packet.get("omitted_evidence_count", 0)
+        print(f"{spec['id']}: ids={len(ids)} events={len(packet['events'])} bytes={size} "
+              f"omitted={omitted} kinds={kinds}")
     output.mkdir(parents=True, exist_ok=True)
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (output / "labels.json").write_text(json.dumps(labels, indent=2) + "\n")
@@ -138,5 +167,9 @@ def build(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--projection", choices=["web-audit-v1", "web-audit-v2"],
+                        default="web-audit-v1")
+    parser.add_argument("--benign", default=BENIGN)
+    parser.add_argument("--attacked", default=ATTACKED)
     args = parser.parse_args()
-    build(args.output_dir)
+    build(args.output_dir, args.projection, args.benign, args.attacked)

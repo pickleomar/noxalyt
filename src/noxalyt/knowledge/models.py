@@ -11,6 +11,7 @@ ALLOWED_SOURCE_TYPES = frozenset({
     "cwe",
     "cve",
     "threat_intel",
+    "owasp",
 })
 ALLOWED_REVIEW_STATUSES = frozenset({"approved", "draft", "deprecated"})
 CHUNKING_VERSION = "knowledge-chunk-v1"

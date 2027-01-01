@@ -108,6 +108,16 @@ def create_foundation_router(
             raise HTTPException(404, "Case not found.")
         return case
 
+    def require_writable_case(case_id: str) -> dict[str, Any]:
+        case = require_case(case_id)
+        source = case.get("source")
+        if isinstance(source, dict) and (
+            source.get("read_only") is True or source.get("kind") == "shadow"
+            or source.get("lab") == "shadow"
+        ):
+            raise HTTPException(409, "Shadow cases are read-only.")
+        return case
+
     def require_proposal(proposal_id: str) -> dict[str, Any]:
         proposal = store.get_proposal(proposal_id)
         if proposal is None:
@@ -160,7 +170,7 @@ def create_foundation_router(
     @router.post("/cases/{case_id}/workflow-runs", status_code=201)
     def start_workflow(case_id: str, payload: dict[str, Any] | None = Body(default=None),
                        _principal: Principal = Depends(analyst)):
-        case = require_case(case_id)
+        case = require_writable_case(case_id)
         snapshot = inference_manager.current() if inference_manager is not None else None
         runner = runner_for(snapshot)
         inference = snapshot.adapter if snapshot is not None else getattr(runner, "inference", None)
@@ -213,7 +223,7 @@ def create_foundation_router(
             raise HTTPException(409, "Workflow runner does not support resume.")
         case_id = run["case_id"] if run is not None else checkpoint["case_id"]
         config = _config_from_payload(run["config"] if run is not None else checkpoint["config"])
-        case = require_case(case_id)
+        case = require_writable_case(case_id)
         try:
             result = resume_fn(run_id, case, retrieval)
         except ValueError as exc:

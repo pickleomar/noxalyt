@@ -239,13 +239,13 @@ class SourceIngestionTests(unittest.TestCase):
             embedding_model="BAAI/bge-small-en-v1.5",
             embedding_dimension=384,
         )
-        self.assertEqual(corpus.manifest.document_count, 10)
+        self.assertEqual(corpus.manifest.document_count, 68)
         self.assertEqual(corpus.manifest.redaction_count, 0)
-        self.assertEqual(len(corpus.documents), 10)
+        self.assertEqual(len(corpus.documents), 68)
         self.assertEqual(len(corpus.chunks), corpus.manifest.chunk_count)
         source_types = {document.source_type for document in corpus.documents}
         self.assertEqual(source_types, {
-            "runbook", "mitre_attack", "cwe", "cve", "threat_intel",
+            "runbook", "mitre_attack", "cwe", "cve", "owasp", "threat_intel",
         })
         self.assertTrue(all(document.review_status == "approved" for document in corpus.documents))
         self.assertTrue(all(chunk.text.strip() for chunk in corpus.chunks))

@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 import time
 
@@ -12,6 +13,8 @@ from noxalyt.ingest.web_live import WebJournal
 from noxalyt.ingest.web import normalize as normalize_web
 from noxalyt.detection.ssh_bruteforce import detect
 from noxalyt.detection.web_batch import run_detection
+from noxalyt.detection.web_bursts import RULES
+from noxalyt.detection.web_semantics import DEFAULT_POLICY as DEFAULT_SEMANTIC_POLICY
 from noxalyt.investigation import investigate_ssh
 from noxalyt.paths import LOCAL_DATA, ROOT, SSH_SAMPLE, check_outputs
 from noxalyt.review import build_web_review
@@ -97,7 +100,7 @@ def run_live_web(args):
     if args.source == "shadow-web":
         from noxalyt.shadow import ShadowWorker
 
-        worker = ShadowWorker(journal)
+        worker = ShadowWorker(journal, adapter=args.adapter)
         print(f"Watching {journal.database}; shadow feed: {worker.directory}", flush=True)
         try:
             while True:
@@ -138,8 +141,27 @@ def main():
     parser.add_argument("--input-dir", type=Path, help="normalized batch for detect-web")
     parser.add_argument("--window-seconds", type=int, help="sign-in correlation window for detect-web (default: 300)")
     parser.add_argument("--detection-dir", type=Path, help="specific detection output to investigate")
-    parser.add_argument("--adapter", choices=["market", "canonical"], help="normalized source adapter for detect-web")
+    parser.add_argument("--adapter", choices=["market", "enpcs", "canonical"],
+                        help="normalized source adapter for detect-web or shadow-web")
     parser.add_argument("--alert-threshold", type=int, help="minimum evidence score for detect-web (default: 4)")
+    parser.add_argument("--session-version", type=int, choices=(1, 2),
+                        help="session rule version (default: 2, use 1 only for historical Market replay)")
+    parser.add_argument("--burst", action="append", nargs=3, metavar=("RULE", "COUNT", "SECONDS"),
+                        help="override a burst threshold and window: " + ", ".join(RULES))
+    parser.add_argument("--semantic-window-seconds", type=int,
+                        help="semantic session/reset/content correlation window (default: 300)")
+    parser.add_argument("--search-window-seconds", type=int,
+                        help="slow-search burst window in seconds (default: 60)")
+    parser.add_argument("--search-threshold", type=int,
+                        help="slow searches needed for a latency alert (default: 5)")
+    parser.add_argument("--search-min-duration-ms", type=float,
+                        help="minimum slow-search duration in milliseconds (default: 200)")
+    parser.add_argument("--purchase-window-seconds", type=int,
+                        help="overlapping-purchase correlation window in seconds (default: 10)")
+    parser.add_argument("--sql-window-seconds", type=int,
+                        help="SQL statement burst window in seconds (default: 60)")
+    parser.add_argument("--sql-threshold", type=int,
+                        help="SQL statement events needed for a burst alert (default: 3)")
     parser.add_argument("--tenant", help="local tenant label for a live web journal")
     parser.add_argument("--deployment", help="deployment label for a live web journal")
     parser.add_argument("--once", action="store_true", help="run one live collection or shadow detection iteration")
@@ -160,7 +182,15 @@ def main():
         parser.error("--generate requires web and the latest run, without explicit captures")
     if args.run and (args.source == "ssh" or args.captures or args.input_dir):
         parser.error("--run requires a web stage without explicit inputs")
-    if args.source != "detect-web" and (args.input_dir or args.window_seconds is not None or args.adapter or args.alert_threshold is not None):
+    if args.source not in {"detect-web", "shadow-web"} and args.adapter is not None:
+        parser.error("--adapter requires detect-web or shadow-web")
+    other_detection_options = (
+        args.input_dir, args.window_seconds, args.alert_threshold, args.session_version, args.burst,
+        args.semantic_window_seconds, args.search_window_seconds, args.search_threshold,
+        args.search_min_duration_ms, args.purchase_window_seconds, args.sql_window_seconds,
+        args.sql_threshold,
+    )
+    if args.source != "detect-web" and any(value is not None for value in other_detection_options):
         parser.error("detection input and rule options require detect-web")
     if args.source == "detect-web" and (args.captures or not (args.run or args.input_dir)):
         parser.error("detect-web requires --run or --input-dir")
@@ -188,7 +218,31 @@ def main():
             )
             window = args.window_seconds if args.window_seconds is not None else 300
             threshold = args.alert_threshold if args.alert_threshold is not None else 4
-            alerts, report, outputs = run_detection(input_dir, output_dir, window, args.adapter or "market", threshold)
+            rules = RULES.copy()
+            for name, count, seconds in args.burst or ():
+                if name not in rules:
+                    parser.error(f"unknown burst rule: {name}")
+                rules[name] = replace(rules[name], threshold=int(count), window_seconds=int(seconds))
+            if args.session_version == 1 and args.alert_threshold is not None:
+                parser.error("--alert-threshold requires session version 2")
+            semantic_overrides = {
+                "window_seconds": args.semantic_window_seconds,
+                "search_window_seconds": args.search_window_seconds,
+                "search_threshold": args.search_threshold,
+                "search_min_duration_ms": args.search_min_duration_ms,
+                "purchase_window_seconds": args.purchase_window_seconds,
+                "sql_window_seconds": args.sql_window_seconds,
+                "sql_threshold": args.sql_threshold,
+            }
+            semantic_overrides = {key: value for key, value in semantic_overrides.items()
+                                  if value is not None}
+            if args.session_version == 1 and semantic_overrides:
+                parser.error("semantic rule options require session version 2")
+            semantic_policy = replace(DEFAULT_SEMANTIC_POLICY, **semantic_overrides)
+            alerts, report, outputs = run_detection(
+                input_dir, output_dir, window, args.adapter or "market", threshold,
+                burst_rules=tuple(rules.values()), session_version=args.session_version or 2,
+                semantic_policy=semantic_policy)
             print(f"Web detection: {report['event_count']} events -> {len(alerts)} alerts, "
                   f"{report['observation_count']} observations ({report['coverage']['status']})")
         elif args.source == "ssh":

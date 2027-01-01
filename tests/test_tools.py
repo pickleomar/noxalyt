@@ -88,8 +88,10 @@ class SchemaAndPolicyTests(unittest.TestCase):
     def test_schema_rejects_unknown_fields_bad_types_and_oversized_inputs(self):
         valid = validate_tool_arguments("retrieval.search", {
             "case_id": "case-1", "query": "q", "mode": "vector", "limit": 3,
+            "scopes": ["jwt", "auth"],
         })
         self.assertEqual(valid["limit"], 3)
+        self.assertEqual(valid["scopes"], ["jwt", "auth"])
         cases = [
             ("retrieval.search", {"case_id": "case-1", "query": "q",
                                   "mode": "vector", "limit": 3, "extra": "SECRET"}),
@@ -101,6 +103,14 @@ class SchemaAndPolicyTests(unittest.TestCase):
                                   "mode": "vector", "limit": True}),
             ("retrieval.search", {"case_id": "case-1", "query": "q" * 513,
                                   "mode": "vector"}),
+            ("retrieval.search", {"case_id": "case-1", "query": "q",
+                                  "mode": "vector", "scopes": ["Bad Scope"]}),
+            ("retrieval.search", {"case_id": "case-1", "query": "q",
+                                  "mode": "vector", "scopes": ["jwt", "jwt"]}),
+            ("retrieval.search", {"case_id": "case-1", "query": "q",
+                                  "mode": "vector", "scopes": "jwt"}),
+            ("graph.query", {"case_id": "case-1", "query": "q",
+                             "scopes": ["../secret"]}),
             ("evidence.search", {"case_id": "case-1",
                                  "evidence_ids": [f"e{i}" for i in range(33)]}),
             ("graph.query", {"case_id": "case-1", "query": "q", "limit": 6}),
@@ -221,7 +231,7 @@ class GatewayBehaviorTests(unittest.TestCase):
         outcome = gateway.call(
             "retrieval.search",
             {"case_id": "case-1", "query": "SECRET_QUERY_BODY",
-             "mode": "vector", "limit": 3},
+             "mode": "vector", "limit": 3, "scopes": ["jwt"]},
             actor="single-agent",
             node="rag",
         )
@@ -241,6 +251,7 @@ class GatewayBehaviorTests(unittest.TestCase):
         self.assertTrue(trace["query_sha256"])
         self.assertNotIn("SECRET_QUERY_BODY", json.dumps(trace))
         self.assertNotIn("Approved reference text", json.dumps(trace))
+        self.assertEqual(retrieval.calls[0].scopes, ["jwt"])
 
     def test_provider_errors_and_timeouts_do_not_leak_details(self):
         failing = RecordingRetrieval(failure=RuntimeError("SECRET_TRANSPORT_DETAIL"))

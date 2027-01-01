@@ -17,16 +17,22 @@ def digest(value, length=16):
 def audit(kind, **fields):
     actor = None
     request_id = None
+    method = None
+    route = None
     if has_request_context():
         user = getattr(g, "user", None)
         actor = user["username"] if user else None
         request_id = getattr(g, "request_id", None) or request.headers.get("X-Request-ID")
+        method = request.method
+        route = request.url_rule.rule if request.url_rule else None
     event = dict(
         timestamp=datetime.now(timezone.utc).isoformat(),
         request_id=request_id,
         service="web-app",
         event_type=kind,
         actor=actor,
+        method=method,
+        route=route,
         **fields,
     )
     data = (json.dumps(event) + "\n").encode()

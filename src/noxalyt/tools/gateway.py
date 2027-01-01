@@ -372,6 +372,7 @@ class ReadOnlyToolGateway:
             case_id=args["case_id"],
             mode=mode,
             limit=args["limit"],
+            scopes=list(args["scopes"]) if "scopes" in args else None,
         ))
 
     def _validate_evidence_result(
@@ -402,10 +403,19 @@ class ReadOnlyToolGateway:
         truncated = value.get("truncated_count", 0)
         if type(truncated) is not int or truncated < 0:
             raise ValueError("truncated_count is invalid")
-        return {
-            "projection": "safe-evidence-v1",
+        projection = value.get("projection", "safe-evidence-v1")
+        if projection not in {"safe-evidence-v1", "safe-evidence-v2"}:
+            raise ValueError("projection is invalid")
+        omitted = value.get("omitted_evidence_count", 0)
+        if type(omitted) is not int or omitted < 0:
+            raise ValueError("omitted_evidence_count is invalid")
+        fields = {
+            "projection": projection,
             "requested_evidence_count": len(arguments["evidence_ids"]),
             "returned_count": len(events),
             "unavailable_evidence_count": unavailable,
             "truncated_count": truncated,
         }
+        if projection == "safe-evidence-v2" or "omitted_evidence_count" in value:
+            fields["omitted_evidence_count"] = omitted
+        return fields

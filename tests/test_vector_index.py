@@ -254,7 +254,7 @@ class VectorIndexTests(unittest.TestCase):
             self.index_path,
             built_at="2026-12-24T02:00:00+00:00",
         ) as index:
-            self.assertEqual(index.metadata()["document_count"], 10)
+            self.assertEqual(index.metadata()["document_count"], 68)
             hits = index.search_text("SSH brute force authentication", self.provider, limit=3)
             self.assertGreaterEqual(len(hits), 1)
             self.assertTrue(all(hit.source_refs for hit in hits))

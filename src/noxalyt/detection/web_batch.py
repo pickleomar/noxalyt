@@ -4,7 +4,11 @@ import csv
 import hashlib
 import json
 
-from noxalyt.detection.web_signals import SessionRiskPolicy
+from noxalyt.detection.time import parse_timestamp
+from noxalyt.detection.web import SessionClientChange
+from noxalyt.detection.web_bursts import DEFAULT_RULES, detect_bursts
+from noxalyt.detection.web_semantics import DEFAULT_POLICY as DEFAULT_SEMANTIC_POLICY, evaluate_semantics
+from noxalyt.detection.web_signals import ADAPTERS, SessionRiskPolicy
 
 
 def load_inputs(event_bytes, index_bytes):
@@ -49,7 +53,9 @@ def spreadsheet_safe(value):
     return value
 
 
-def run_detection(input_dir, output_dir, window_seconds=300, adapter="market", alert_threshold=4):
+def run_detection(input_dir, output_dir, window_seconds=300, adapter="market", alert_threshold=4,
+                  *, burst_rules=DEFAULT_RULES, session_version=2,
+                  semantic_policy=DEFAULT_SEMANTIC_POLICY):
     inputs = {name: input_dir / filename for name, filename in
               (("events", "web-events.jsonl"), ("evidence", "web-evidence.json"))}
     outputs = {name: output_dir / filename for name, filename in (
@@ -60,19 +66,55 @@ def run_detection(input_dir, output_dir, window_seconds=300, adapter="market", a
     if len(destinations) != len(outputs) or destinations & {path.resolve() for path in inputs.values()}:
         raise ValueError("detection outputs must be distinct and must not overwrite normalized inputs")
 
+    if adapter not in ADAPTERS:
+        raise ValueError(f"unknown web observation adapter: {adapter}")
     source = {name: path.read_bytes() for name, path in inputs.items()}
     events, evidence = load_inputs(source["events"], source["evidence"])
-    rule = SessionRiskPolicy(window_seconds, alert_threshold)
-    candidates, coverage = rule.evaluate(events.values(), adapter)
+    if session_version == 2:
+        rule = SessionRiskPolicy(window_seconds, alert_threshold)
+        candidates, coverage = rule.evaluate(events.values(), adapter)
+    elif session_version == 1:
+        # Replay archived Market policies without reclassifying their session alerts.
+        if adapter != "market" or any("tenant_id" in event for event in events.values()):
+            raise ValueError("legacy session replay requires a single unscoped Market capture")
+        _, _, coverage = SessionRiskPolicy.prepare(events.values(), adapter)
+        rule = SessionClientChange(window_seconds)
+        candidates = [dict(row, disposition="alert", signals={}) for row in rule.detect(events.values())]
+    else:
+        raise ValueError("unsupported session rule version")
+
+    bursts, counts = detect_bursts(events.values(), adapter, burst_rules)
+    coverage.update(counts, session_rule_version=session_version)
+    coverage["session_status"] = coverage["status"]
+    if counts["http_status_events"] and coverage["status"] != "evaluated":
+        coverage["status"] = "partial"
+    candidates.extend(bursts)
+    semantic_rules = []
+    if session_version == 2:
+        semantic, semantic_coverage = evaluate_semantics(
+            events.values(), adapter, semantic_policy)
+        candidates.extend(semantic)
+        coverage.update(semantic_coverage)
+        semantic_rules = semantic_policy.all_rule_metadata()
+    else:
+        coverage.update({
+            "semantic_status": "skipped_legacy_session_replay",
+            "semantic_events": 0,
+            "observed_semantic_kinds": [],
+            "incomplete_semantic_events": 0,
+        })
+    candidates.sort(key=lambda row: (parse_timestamp(row["triggered_at"]), row["alert_id"]))
     alerts = [row for row in candidates if row["disposition"] == "alert"]
     observations = [row for row in candidates if row["disposition"] == "observation"]
     sheet_fields = [
         "alert_id", "rule_id", "rule_version", "triggered_at", "username", "host", "source_ip",
-        "window_seconds", "elapsed_ns", "trigger_event_id", "anchor_event_id", "evidence_ids",
-        "raw_refs", "risk_score", "alert_threshold", "disposition", "signals", "summary", "limitation",
+        "window_seconds", "request_threshold", "threshold", "min_duration_ms",
+        "related_request_window_seconds", "elapsed_ns", "trigger_event_id", "anchor_event_id",
+        "evidence_ids", "raw_refs", "risk_score", "alert_threshold", "disposition", "signals",
+        "summary", "limitation", "target_scope",
     ]
     report = {
-        "rules": [rule.metadata],
+        "rules": [rule.metadata, *(item.metadata for item in burst_rules), *semantic_rules],
         "adapter": adapter,
         "coverage": coverage,
         "observation_count": len(observations),

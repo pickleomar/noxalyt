@@ -123,7 +123,7 @@ Decision actor handling:
 | --- | --- | --- | --- |
 | `GET` | `/api/session` | `viewer` | Current auth mode, actor, role, and permissions. |
 | `GET` | `/api/status` | `viewer` | Feed state; in catalog mode reports source count and aggregate alert/observation/event counts. |
-| `GET` | `/api/sources` | `viewer` | Discovered SSH, Market web, and ENPCS sources with lab, run, stage/state, alert/observation counts, safe coverage metadata, and error status. Includes unprocessed raw/normalized-only runs without parsing them. |
+| `GET` | `/api/sources` | `viewer` | Discovered SSH, Market web, ENPCS, and live shadow sources with lab, run, `kind`, `read_only`, adapter, alert/observation counts, safe coverage metadata, and error status. Includes unprocessed raw/normalized-only runs without parsing them. |
 | `GET` | `/api/alerts`, `/api/alerts/{alert_id}` | `viewer` | List/detail saved alerts. Catalog mode augments rows with source metadata and accepts optional `source`; unsourced detail lookup returns `409` when ambiguous. |
 | `GET` | `/api/observations`, `/api/observations/{item_id}` | `viewer` | List/detail observations. Catalog mode supports `source` and source metadata the same way. |
 | `GET` | `/api/alerts/{alert_id}/evidence/{event_id}` | `viewer` | Verify and read cited alert evidence; accepts optional `source` in catalog mode. |
@@ -147,6 +147,11 @@ Source catalog behavior:
   aggregates are never compared directly with Market-lab scores. Detection
   coverage metadata is allow-listed; zero-alert counts with insufficient
   observed telemetry are shown as coverage gaps, not benign evidence.
+- Live shadow batches are discovered as `kind="shadow"` sources with
+  `read_only=true`, `adapter`, and `run_id`. Opening a case, starting an SLM
+  investigation, and starting or resuming a workflow are refused (`409`) for
+  shadow sources; saved cases remain readable from their existing database.
+  Case snapshots include their evidence `projection` for replay.
 
 ### Serving profile routes
 
@@ -167,8 +172,8 @@ Profile audit payloads contain metadata and fingerprints only, never
 
 | Method | Path | Minimum role | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/cases/{case_id}/workflow-runs` | `analyst` | Start a workflow run and persist run/proposals. |
-| `POST` | `/api/workflow-runs/{run_id}/resume` | `analyst` | Resume from the latest valid checkpoint. |
+| `POST` | `/api/cases/{case_id}/workflow-runs` | `analyst` | Start a workflow run and persist run/proposals; read-only (`409`) in shadow mode. |
+| `POST` | `/api/workflow-runs/{run_id}/resume` | `analyst` | Resume from the latest valid checkpoint; read-only (`409`) in shadow mode. |
 | `GET` | `/api/workflow-runs/{run_id}/checkpoints` | `viewer` | List checkpoint summaries (no state payloads). |
 | `GET` | `/api/cases/{case_id}/workflow-runs` | `viewer` | List persisted runs for a case. |
 | `GET` | `/api/workflow-runs/{run_id}` | `viewer` | Read one workflow run/result. |
@@ -430,10 +435,11 @@ source-scoped ambiguous details and cases, migration 5 legacy case/settings
 persistence, serving allow-list/path containment/RBAC/audit/persistence/health
 probe/checkpoint fail-closed behavior, root dotenv parsing/precedence, launcher
 `--check` validation, and all existing analyst/foundation API tests. Local
-full-suite results: core suite 174 tests OK (`skipped=2`), API suite 45 tests
+full-suite results: core suite 203 tests OK (`skipped=2`), API suite 45 tests
 OK, focused graph explorer + intelligence + knowledge API suite 22 tests OK,
-focused security/graph containment suite 35 tests OK; production frontend build
-passes (`tsc --noEmit` and `vite build`).
+focused security/graph containment suite 35 tests OK and focused version 2
+evidence/ENPCS/shadow suite 11 tests OK; production frontend build passes
+(`tsc --noEmit` and `vite build`).
 
 Limitations: `sandbox_noop` is the only enabled action, so there is no real
 reversible lab mutation or post-action lab telemetry link yet; lab adapters can

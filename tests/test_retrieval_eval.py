@@ -99,6 +99,10 @@ class RetrievalEvaluationTests(unittest.TestCase):
                     "any_document_ids": [
                         "runbook-ssh-bruteforce-triage",
                         "threat-intel-safe-ssh-pattern",
+                        "mitre-attack-t1021-004-ssh-remote-services",
+                        "cwe-307-excessive-authentication-attempts",
+                        "cve-2024-6387-openssh-regresshion",
+                        "cve-2025-26465-openssh-hostkeydns",
                     ],
                     "min_passages": 1,
                     "max_passages": 5,
@@ -122,6 +126,10 @@ class RetrievalEvaluationTests(unittest.TestCase):
                     "any_document_ids": [
                         "runbook-ssh-bruteforce-triage",
                         "threat-intel-safe-ssh-pattern",
+                        "mitre-attack-t1021-004-ssh-remote-services",
+                        "cwe-307-excessive-authentication-attempts",
+                        "cve-2024-6387-openssh-regresshion",
+                        "cve-2025-26465-openssh-hostkeydns",
                     ],
                     "min_passages": 1,
                     "min_graph_facts": 1,

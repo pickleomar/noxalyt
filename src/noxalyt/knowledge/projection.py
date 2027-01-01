@@ -26,6 +26,16 @@ from noxalyt.knowledge.graph import (
 
 _KEY_FRAGMENT = re.compile(r"[^A-Za-z0-9._:-]+")
 _SAFE_PROPERTY_TEXT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
+_ROLE_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+_SECTION_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+_PROCESS_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+_DOMAIN_PATTERN = re.compile(
+    r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*"
+    r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"
+)
+_AUTH_METHODS = frozenset({"session", "jwt"})
+_TOKEN_ALG_PATTERN = re.compile(r"^(?:none|(?:HS|RS|ES|PS)[0-9]{2,4})$")
+_MAX_DNS_ANSWERS = 16
 
 
 def _entity_key(prefix: str, value: str) -> str | None:
@@ -93,13 +103,26 @@ class _EntityDraft:
     evidence_ids: set[str] = field(default_factory=set)
     source_refs: set[str] = field(default_factory=set)
     timestamps: list[str] = field(default_factory=list)
+    properties: dict[str, Any] = field(default_factory=dict)
 
-    def add(self, evidence_id: str, timestamp: str | None, source_ref: str | None) -> None:
+    def add(
+        self,
+        evidence_id: str,
+        timestamp: str | None,
+        source_ref: str | None,
+        properties: Mapping[str, Any] | None = None,
+    ) -> None:
         self.evidence_ids.add(evidence_id)
         if source_ref:
             self.source_refs.add(source_ref)
         if timestamp:
             self.timestamps.append(timestamp)
+        for key, value in (properties or {}).items():
+            if len(self.properties) >= 16 and key not in self.properties:
+                continue
+            checked = _safe_property_value(value)
+            if checked is not None:
+                self.properties[key] = checked
 
     def to_observed(self) -> ObservedEntity:
         timestamps = sorted(self.timestamps) if self.timestamps else []
@@ -110,6 +133,7 @@ class _EntityDraft:
             evidence_ids=tuple(sorted(self.evidence_ids)),
             first_seen=timestamps[0] if timestamps else None,
             last_seen=timestamps[-1] if timestamps else None,
+            properties=dict(self.properties),
             source_refs=tuple(sorted(self.source_refs)),
         )
 
@@ -176,6 +200,7 @@ class _Projector:
         timestamp: str | None,
         source_ref: str | None,
         name: str | None = None,
+        properties: Mapping[str, Any] | None = None,
     ) -> str | None:
         if not isinstance(value, str):
             return None
@@ -187,7 +212,7 @@ class _Projector:
             draft_name = (name if isinstance(name, str) and name.strip() else value.strip())[:200]
             draft = _EntityDraft(kind=kind, key=key, name=draft_name)
             self.entities[key] = draft
-        draft.add(evidence_id, timestamp, source_ref)
+        draft.add(evidence_id, timestamp, source_ref, properties)
         return key
 
     def relationship(
@@ -219,6 +244,52 @@ class _Projector:
             [self.entities[key].to_observed() for key in sorted(self.entities)],
             [self.relationships[key].to_observed() for key in sorted(self.relationships)],
         )
+
+
+def _safe_domain(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip().rstrip(".").lower()
+    if not candidate or ".." in candidate or not _DOMAIN_PATTERN.fullmatch(candidate):
+        return None
+    try:
+        from ipaddress import ip_address
+        ip_address(candidate)
+        return None
+    except ValueError:
+        return candidate
+
+
+def _safe_process_name(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip().replace("\\", "/").rsplit("/", 1)[-1]
+    return candidate if _PROCESS_PATTERN.fullmatch(candidate) else None
+
+
+def _safe_pid(value: Any) -> int | None:
+    if type(value) is int and 0 <= value <= 4_194_304:
+        return value
+    if isinstance(value, str) and value.isdigit() and len(value) <= 8:
+        number = int(value)
+        if 0 <= number <= 4_194_304:
+            return number
+    return None
+
+
+def _dns_answers(event: Mapping[str, Any]) -> list[str]:
+    answers: list[str] = []
+    for key in ("resolved_ip", "dns_answer", "answer", "address", "ip"):
+        value = event.get(key)
+        if isinstance(value, str) and value not in answers:
+            answers.append(value)
+    for key in ("answers", "resolved_ips", "ips"):
+        values = event.get(key)
+        if isinstance(values, (list, tuple)):
+            for value in values:
+                if isinstance(value, str) and value not in answers:
+                    answers.append(value)
+    return answers[:_MAX_DNS_ANSWERS]
 
 
 def project_events(
@@ -305,36 +376,251 @@ def project_events(
                         properties={"service": "ssh", "outcome": "failed"},
                     )
         elif service == "web-app" and event_type in {"login_success", "login_failure"}:
+            auth_method = event.get("auth_method")
+            auth_properties = (
+                {"auth_method": auth_method}
+                if isinstance(auth_method, str) and auth_method in _AUTH_METHODS
+                else {}
+            )
             if event_type == "login_success":
                 if actor_key and host_key:
                     projector.relationship(
                         actor_key, "authenticated_on", host_key,
                         evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
-                        properties={"service": "web-app", "event_type": event_type, "auth_method": "jwt"},
+                        properties={"service": "web-app", "event_type": event_type,
+                                    "outcome": "success", **auth_properties},
                     )
                 if ip_key and actor_key:
                     projector.relationship(
                         ip_key, "authenticated_as", actor_key,
                         evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
-                        properties={"service": "web-app", "event_type": event_type, "outcome": "success"},
+                        properties={"service": "web-app", "event_type": event_type,
+                                    "outcome": "success", **auth_properties},
                     )
             else:
                 if actor_key and host_key:
                     projector.relationship(
                         actor_key, "failed_authentication", host_key,
                         evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
-                        properties={"service": "web-app", "event_type": event_type, "outcome": "failed"},
+                        properties={"service": "web-app", "event_type": event_type,
+                                    "outcome": "failed", **auth_properties},
                     )
                 if ip_key and actor_key:
                     projector.relationship(
                         ip_key, "failed_authentication", actor_key,
                         evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
-                        properties={"service": "web-app", "event_type": event_type, "outcome": "failed"},
+                        properties={"service": "web-app", "event_type": event_type,
+                                    "outcome": "failed", **auth_properties},
                     )
+        elif service == "web-app" and event_type == "jwt_accepted":
+            auth_properties = {"service": "web-app", "event_type": event_type,
+                               "auth_method": "jwt", "outcome": "success"}
+            if actor_key and host_key:
+                projector.relationship(
+                    actor_key, "authenticated_on", host_key,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    properties=auth_properties,
+                )
+            if ip_key and actor_key:
+                projector.relationship(
+                    ip_key, "authenticated_as", actor_key,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    properties=auth_properties,
+                )
         elif service == "web-nginx" and source_ip and host_key:
             # The nginx connection edge is already recorded above; keep the
             # relationship shape event-agnostic and evidence-backed.
             pass
+
+        # Evidence-backed role and privilege metadata. These values come only
+        # from normalized identity/authorization fields, never raw token text.
+        token_role = event.get("token_role")
+        if not isinstance(token_role, str):
+            token_role = event.get("role")
+        if not isinstance(token_role, str) or not _ROLE_PATTERN.fullmatch(token_role):
+            token_role = None
+        role_key = None
+        if token_role:
+            role_property_values: dict[str, Any] = {
+                "role": token_role,
+                "privileged": token_role.lower() in {"admin", "support"},
+            }
+            token_alg = event.get("token_alg")
+            if isinstance(token_alg, str) and _TOKEN_ALG_PATTERN.fullmatch(token_alg):
+                role_property_values["token_alg"] = token_alg
+            expected_alg = event.get("expected_alg")
+            if isinstance(expected_alg, str) and _TOKEN_ALG_PATTERN.fullmatch(expected_alg):
+                role_property_values["expected_alg"] = expected_alg
+            alg_mismatch = event.get("alg_mismatch")
+            if type(alg_mismatch) is bool:
+                role_property_values["alg_mismatch"] = alg_mismatch
+            role_key = projector.entity(
+                "role", "role", token_role,
+                evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                name=token_role,
+                properties=role_property_values,
+            )
+            if actor_key and role_key:
+                role_properties: dict[str, Any] = {"service": service}
+                if event_type:
+                    role_properties["event_type"] = event_type
+                auth_method = event.get("auth_method")
+                if isinstance(auth_method, str) and auth_method in _AUTH_METHODS:
+                    role_properties["auth_method"] = auth_method
+                projector.relationship(
+                    actor_key, "assigned_role", role_key,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    properties=role_properties,
+                )
+
+        section = event.get("section")
+        if not isinstance(section, str) or not _SECTION_PATTERN.fullmatch(section):
+            section = None
+        privilege_value = None
+        privilege_properties: dict[str, Any] = {}
+        if event_type in {"admin_access", "support_access"}:
+            privilege_value = f"{event_type}:{section}" if section else event_type
+            privilege_properties = {"event_type": event_type, "privileged": True}
+            if section:
+                privilege_properties["section"] = section
+        elif event_type == "csrf_grant":
+            privilege_value = f"csrf_grant:{section}" if section else "csrf_grant"
+            privilege_properties = {"event_type": event_type}
+            if section:
+                privilege_properties["section"] = section
+        privilege_key = None
+        if privilege_value:
+            if outcome and _SAFE_PROPERTY_TEXT.fullmatch(outcome):
+                privilege_properties["outcome"] = outcome
+            privilege_key = projector.entity(
+                "privilege", "privilege", privilege_value,
+                evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                name=privilege_value,
+                properties=privilege_properties,
+            )
+            if actor_key and privilege_key:
+                access_properties: dict[str, Any] = {"service": service, "event_type": event_type}
+                if section:
+                    access_properties["section"] = section
+                projector.relationship(
+                    actor_key, "accessed", privilege_key,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    properties=access_properties,
+                )
+            if role_key and privilege_key:
+                projector.relationship(
+                    role_key, "grants", privilege_key,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    properties={"service": service, "event_type": event_type},
+                )
+
+        # DNS entities are projected only from explicit resolver telemetry;
+        # HTTP fetch targets are never treated as DNS answers.
+        is_dns = service in {"dns", "dns-resolver", "resolver"} or event_type in {
+            "dns_query", "dns_response", "dns_lookup",
+        }
+        if is_dns:
+            domain_value = None
+            for field_name in ("domain", "query_name", "qname", "dns_name", "query", "domain_name"):
+                domain_value = _safe_domain(event.get(field_name))
+                if domain_value:
+                    break
+            if domain_value:
+                domain_properties: dict[str, Any] = {"service": service}
+                if event_type:
+                    domain_properties["event_type"] = event_type
+                domain_key = projector.entity(
+                    "domain", "domain", domain_value,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    name=domain_value, properties=domain_properties,
+                )
+                if host_key and domain_key:
+                    projector.relationship(
+                        host_key, "communicated_with", domain_key,
+                        evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                        properties={"service": service, "event_type": event_type or "dns_query"},
+                    )
+                for answer in _dns_answers(event):
+                    try:
+                        from ipaddress import ip_address
+                        resolved = str(ip_address(answer))
+                    except ValueError:
+                        continue
+                    answer_key = projector.entity(
+                        "ip", "ip", resolved,
+                        evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    )
+                    if domain_key and answer_key:
+                        projector.relationship(
+                            domain_key, "resolved_to", answer_key,
+                            evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                            properties={"service": service, "event_type": event_type or "dns_response"},
+                        )
+
+        # Process entities require explicit endpoint/process telemetry.
+        is_process = service in {"endpoint", "process", "auditd", "edr"} or event_type in {
+            "process_start", "process_exec", "process_created", "process_spawned",
+            "process_terminated",
+        }
+        if is_process:
+            process_name = None
+            for field_name in ("process_name", "process", "image", "executable", "comm", "exe"):
+                process_name = _safe_process_name(event.get(field_name))
+                if process_name:
+                    break
+            if process_name:
+                pid = _safe_pid(event.get("process_id"))
+                if pid is None:
+                    pid = _safe_pid(event.get("pid"))
+                process_value = f"{host_value}:{pid}:{process_name}" if pid is not None else f"{host_value}:{process_name}"
+                process_properties: dict[str, Any] = {"process_name": process_name, "service": service}
+                if pid is not None:
+                    process_properties["pid"] = pid
+                if event_type:
+                    process_properties["event_type"] = event_type
+                process_key = projector.entity(
+                    "process", "process", process_value,
+                    evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                    name=process_name, properties=process_properties,
+                )
+                if actor_key and process_key:
+                    projector.relationship(
+                        actor_key, "executed", process_key,
+                        evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                        properties={"service": service, "event_type": event_type or "process_start"},
+                    )
+                if process_key and host_key:
+                    projector.relationship(
+                        process_key, "observed_on", host_key,
+                        evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                        properties={"service": service, "event_type": event_type or "process_start"},
+                    )
+                parent_name = None
+                for field_name in ("parent_process_name", "parent_process", "parent_image",
+                                   "parent_comm", "parent_exe"):
+                    parent_name = _safe_process_name(event.get(field_name))
+                    if parent_name:
+                        break
+                if parent_name:
+                    parent_pid = _safe_pid(event.get("parent_process_id"))
+                    if parent_pid is None:
+                        parent_pid = _safe_pid(event.get("parent_pid"))
+                    parent_value = (f"{host_value}:{parent_pid}:{parent_name}"
+                                    if parent_pid is not None else f"{host_value}:{parent_name}")
+                    parent_properties: dict[str, Any] = {"process_name": parent_name, "service": service}
+                    if parent_pid is not None:
+                        parent_properties["pid"] = parent_pid
+                    parent_key = projector.entity(
+                        "process", "process", parent_value,
+                        evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                        name=parent_name, properties=parent_properties,
+                    )
+                    if parent_key and process_key:
+                        projector.relationship(
+                            parent_key, "spawned", process_key,
+                            evidence_id=evidence_id, timestamp=timestamp, source_ref=source_ref,
+                            properties={"service": service, "event_type": event_type or "process_spawn"},
+                        )
     return projector.build()
 
 

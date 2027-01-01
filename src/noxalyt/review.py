@@ -21,7 +21,9 @@ def build_web_review(normalized_dir, detection_dir, output_dir, evidence_root=RO
     events, evidence = load_inputs(events_path.read_bytes(), evidence_path.read_bytes())
     alerts = list(read_events([alerts_path]))
     observations = list(read_events([observations_path])) if observations_path.exists() else []
-    findings = [investigate_web(alert, events, evidence, evidence_root) for alert in alerts]
+    captures = {}
+    findings = [investigate_web(alert, events, evidence, evidence_root, captures=captures)
+                for alert in alerts]
     output_dir.mkdir(parents=True, exist_ok=True)
     outputs["alerts"].write_text("".join(json.dumps(alert) + "\n" for alert in alerts), encoding="utf-8")
     outputs["investigations"].write_text("".join(json.dumps(finding) + "\n" for finding in findings),

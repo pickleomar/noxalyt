@@ -136,6 +136,7 @@ export const NODE_COLORS: Record<string, string> = {
   Technique: '#d3a55a',
   ThreatIntel: '#9bc47a',
   Runbook: '#7db5cf',
+  Guidance: '#b7a6e8',
 };
 export function nodeColor(type: string): string {
   return NODE_COLORS[type] ?? '#9aa9bc';

@@ -27,6 +27,29 @@ installation and smoke tests so the project `.venv` was not changed.
 Installed dependency pins are recorded in
 [`requirements-retrieval.txt`](../requirements-retrieval.txt).
 
+### 1.1 Base-image and advisory review (2027-01-01)
+
+A local review of the supplied lab image digests and public OSV/NVD advisory
+metadata produced this bounded mapping. Digests are review context only; no
+credentials, tokens, request payloads, or external lab files are embedded in
+the knowledge corpus. The curated CVE records in
+`data/knowledge/sources/cve/` remain generic product/weakness guidance, not
+scanner output tied to a running lab.
+
+| Image / dependency | Local digest or version | Review finding and follow-up |
+|---|---|---|
+| `nginx:1.28-alpine` | `sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236` | Alpine `3.23.3`, nginx `1.28.3-r1`; OSV package query returned 22 Alpine CVE records. December 2026 NGINX advisories are configuration-dependent: `CVE-2026-137663` needs subrequest features, `CVE-2026-141132` needs `underscores_in_headers` with FastCGI/uWSGI/SCGI, `CVE-2026-141133` needs variable `root`/`alias` with exposed `$document_root`, `CVE-2026-141138` needs the optional `ngx_http_mp4_module`, and `CVE-2026-27654` needs DAV MOVE/COPY with `alias` (already fixed in `1.28.3+`). Neither lab proxy config enables those features; plan upgrade to `1.30.9+` or `1.31.11+` when refreshing the image. |
+| `postgres:16-alpine` | `sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf` | Alpine `3.25.0`, `postgresql-rundeps-20261208`; disposable Market lab database only, on an internal compose network with no published host port. Keep the digest reviewed when rebuilding the lab. |
+| `mcr.microsoft.com/playwright:v1.65.2-noble` | `sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5` | Browser verification tooling only; not part of the Noxalyt runtime or telemetry path. |
+| `postgres:18.7-alpine` | `sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71` | Reviewed local candidate image; not referenced by the checked-in lab compose files. |
+| Python JWT/crypto/web packages | PyJWT `2.10.1`, Flask `3.0.3`/`3.1.2`, cryptography `44.0.2` | PyJWT `2.10.1` is affected by the curated JWT advisory set; upgrade to `2.15.1` or later. Flask is affected by `CVE-2026-27205` (fixed `3.1.3`). cryptography `44.0.2` is affected by five 2026 advisories; plan upgrade to `50.0.0+`/latest. |
+| OpenSSH / lab host tooling | OpenSSH `9.8p1`-era and `9.9p2`/`10.7` guidance | Verify distribution patch levels; fixes include `9.9p2` and `10.7` where applicable. Do not infer compromise from version presence alone. |
+
+The proposed core advisory set does not require a manual image pull; bulk NVD
+exports are optional and only need an NVD API key when refreshing beyond this
+curated subset. Review reachability and configuration before treating any
+image finding as exploitable.
+
 ### Offline caveat
 
 `fastembed` downloads the embedding model from Hugging Face on first use. After
@@ -62,8 +85,8 @@ Every approved knowledge document must carry:
 
 - `document_id` — stable identifier independent of storage path;
 - `title`;
-- `source_type` — `runbook`, `mitre_attack`, `cwe`, `cve`, `threat_intel`, or
-  another allow-listed adapter type;
+- `source_type` — `runbook`, `mitre_attack`, `cwe`, `cve`, `owasp`,
+  `threat_intel`, or another allow-listed adapter type;
 - `source_id` and `source_version` — upstream identifier and version;
 - `retrieved_at` — ISO-8601 UTC timestamp;
 - `review_status` — only `approved` records are indexed/queryable;
@@ -121,7 +144,8 @@ index, and audit/experiment records.
 Planned node families:
 
 - reference knowledge: `Document`, `Chunk`, `Technique`, `Weakness`,
-  `Vulnerability`, and supporting concepts;
+  `Vulnerability`, `Runbook`, `ThreatIntel`, `Guidance`, and supporting
+  concepts;
 - observed operational entities: allow-listed host, user, IP, alert, and
   evidence references derived from normalized records.
 

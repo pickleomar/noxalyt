@@ -30,6 +30,7 @@ REFERENCE_LABELS = {
     "cwe": "Weakness",
     "cve": "Vulnerability",
     "threat_intel": "ThreatIntel",
+    "owasp": "Guidance",
 }
 
 OBSERVED_LABELS = {
@@ -362,6 +363,37 @@ def _term_list(query: str) -> list[str]:
         if len(terms) >= 16:
             break
     return terms
+
+
+def _query_score(
+    terms: Sequence[str],
+    *,
+    title: str = "",
+    identifier: str = "",
+    text: str = "",
+    objects: str = "",
+) -> tuple[int, int]:
+    """Return (matched-term count, relevance score) with deterministic weights."""
+    title_l = title.lower()
+    identifier_l = identifier.lower()
+    text_l = text.lower()
+    objects_l = objects.lower()
+    matched = 0
+    score = 0
+    for term in terms:
+        title_hit = term in title_l
+        identifier_hit = term in identifier_l
+        text_hit = term in text_l
+        object_hit = term in objects_l
+        if title_hit or identifier_hit or text_hit or object_hit:
+            matched += 1
+        score += (
+            (6 if title_hit else 0)
+            + (4 if identifier_hit else 0)
+            + (1 if text_hit else 0)
+            + (2 if object_hit else 0)
+        )
+    return matched, score
 
 
 def _validate_corpus_safety(corpus: KnowledgeCorpus) -> None:
@@ -848,27 +880,32 @@ class InMemoryKnowledgeGraph:
         effective_limit = min(limit, self.max_limit)
         terms = _term_list(query)
         scope_set = set(scopes or ())
-        matches: list[GraphFact] = []
+        candidates: list[tuple[int, int, str, str, str, GraphFact]] = []
         seen: set[tuple[str, str, str]] = set()
 
-        def add_fact(fact: GraphFact) -> None:
+        def add_candidate(matched: int, score: int, fact: GraphFact) -> None:
             identity = (fact.subject, fact.predicate, fact.object)
-            if identity not in seen:
-                seen.add(identity)
-                matches.append(fact)
+            if identity in seen:
+                return
+            seen.add(identity)
+            candidates.append((
+                matched, score, fact.subject, fact.predicate, fact.object, fact
+            ))
 
         for reference in sorted(self._reference.values(), key=lambda item: item.document_id):
             if scope_set and not scope_set.intersection(reference.allowed_scopes):
                 continue
-            haystack = " ".join([
-                reference.title,
-                reference.search_text,
-                *(edge["object"] for edge in reference.edges),
-            ]).lower()
-            if terms and not any(term in haystack for term in terms):
+            matched, score = _query_score(
+                terms,
+                title=reference.title,
+                identifier=reference.document_id,
+                text=reference.search_text,
+                objects=" ".join(edge["object"] for edge in reference.edges),
+            )
+            if terms and matched == 0:
                 continue
             for edge in reference.edges:
-                add_fact(GraphFact(
+                add_candidate(matched, score, GraphFact(
                     subject=edge["subject"],
                     predicate=edge["predicate"],
                     object=edge["object"],
@@ -886,13 +923,18 @@ class InMemoryKnowledgeGraph:
                     continue
                 source = self._observed_entities.get(relationship["source_key"], {})
                 target = self._observed_entities.get(relationship["target_key"], {})
-                haystack = " ".join([
-                    relationship["source_key"], relationship["target_key"],
-                    source.get("name") or "", target.get("name") or "",
-                ]).lower()
-                if terms and not any(term in haystack for term in terms):
+                matched, score = _query_score(
+                    terms,
+                    title=" ".join([
+                        source.get("name") or "", target.get("name") or "",
+                    ]),
+                    identifier=" ".join([
+                        relationship["source_key"], relationship["target_key"],
+                    ]),
+                )
+                if terms and matched == 0:
                     continue
-                add_fact(GraphFact(
+                add_candidate(matched, score, GraphFact(
                     subject=relationship["source_key"],
                     predicate=relationship["relationship_type"],
                     object=relationship["target_key"],
@@ -900,8 +942,8 @@ class InMemoryKnowledgeGraph:
                     evidence_ids=list(relationship["evidence_ids"]),
                 ))
 
-        matches.sort(key=lambda fact: (fact.subject, fact.predicate, fact.object))
-        return matches[:effective_limit]
+        candidates.sort(key=lambda item: (-item[0], -item[1], item[2], item[3], item[4]))
+        return [item[5] for item in candidates[:effective_limit]]
 
 
 class Neo4jKnowledgeGraph:
@@ -1383,7 +1425,7 @@ class Neo4jKnowledgeGraph:
         effective_limit = min(limit, self.max_limit)
         terms = _term_list(query)
         scope_list = list(scopes or ())
-        facts: list[GraphFact] = []
+        candidates: list[tuple[int, int, str, str, str, GraphFact]] = []
         seen: set[tuple[str, str, str]] = set()
 
         def add_rows(rows: list[dict]) -> None:
@@ -1397,12 +1439,20 @@ class Neo4jKnowledgeGraph:
                 if identity in seen:
                     continue
                 seen.add(identity)
-                facts.append(GraphFact(
-                    subject=subject,
-                    predicate=predicate,
-                    object=object_value,
-                    source_refs=[str(item) for item in (row.get("source_refs") or [])],
-                    evidence_ids=[str(item) for item in (row.get("evidence_ids") or [])],
+                try:
+                    matched = int(row.get("matched") or 0)
+                    score = int(row.get("score") or 0)
+                except (TypeError, ValueError):
+                    matched, score = 0, 0
+                candidates.append((
+                    matched, score, subject, predicate, object_value,
+                    GraphFact(
+                        subject=subject,
+                        predicate=predicate,
+                        object=object_value,
+                        source_refs=[str(item) for item in (row.get("source_refs") or [])],
+                        evidence_ids=[str(item) for item in (row.get("evidence_ids") or [])],
+                    ),
                 ))
 
         with self._driver.session(database=self.database) as session:
@@ -1415,16 +1465,34 @@ class Neo4jKnowledgeGraph:
                       AND (size($scopes) = 0 OR any(scope IN $scopes WHERE scope IN d.allowed_scopes))
                       AND (size($terms) = 0 OR any(
                             term IN $terms WHERE
-                            toLower(coalesce(d.search_text, '')) CONTAINS term
+                            toLower(coalesce(d.title, '')) CONTAINS term
+                            OR toLower(coalesce(d.document_id, '')) CONTAINS term
+                            OR toLower(coalesce(d.search_text, '')) CONTAINS term
                             OR toLower(coalesce(e.name, '')) CONTAINS term
                             OR toLower(coalesce(e.entity_id, '')) CONTAINS term
                       ))
+                    WITH d, r, e,
+                         size([term IN $terms WHERE toLower(coalesce(d.title, '')) CONTAINS term]) AS title_hits,
+                         size([term IN $terms WHERE toLower(coalesce(d.document_id, '')) CONTAINS term]) AS id_hits,
+                         size([term IN $terms WHERE toLower(coalesce(d.search_text, '')) CONTAINS term]) AS text_hits,
+                         size([term IN $terms WHERE
+                              toLower(coalesce(e.name, '')) CONTAINS term
+                              OR toLower(coalesce(e.entity_id, '')) CONTAINS term]) AS object_hits
+                    WITH d, r, e,
+                         size([term IN $terms WHERE
+                              toLower(coalesce(d.title, '')) CONTAINS term
+                              OR toLower(coalesce(d.document_id, '')) CONTAINS term
+                              OR toLower(coalesce(d.search_text, '')) CONTAINS term
+                              OR toLower(coalesce(e.name, '')) CONTAINS term
+                              OR toLower(coalesce(e.entity_id, '')) CONTAINS term]) AS matched,
+                         title_hits * 6 + id_hits * 4 + text_hits + object_hits * 2 AS score
                     RETURN d.document_id AS subject,
                            type(r) AS predicate,
                            coalesce(e.entity_id, '') AS object,
                            coalesce(r.source_refs, d.source_refs, []) AS source_refs,
-                           coalesce(r.evidence_ids, d.evidence_ids, []) AS evidence_ids
-                    ORDER BY subject, predicate, object
+                           coalesce(r.evidence_ids, d.evidence_ids, []) AS evidence_ids,
+                           matched, score
+                    ORDER BY matched DESC, score DESC, subject, predicate, object
                     LIMIT $limit
                     """,
                     scopes=scope_list,
@@ -1448,12 +1516,27 @@ class Neo4jKnowledgeGraph:
                                 OR toLower(coalesce(b.entity_key, '')) CONTAINS term
                                 OR toLower(coalesce(b.name, '')) CONTAINS term
                           ))
+                        WITH a, r, b,
+                             size([term IN $terms WHERE
+                                  toLower(coalesce(a.name, '')) CONTAINS term
+                                  OR toLower(coalesce(b.name, '')) CONTAINS term]) AS title_hits,
+                             size([term IN $terms WHERE
+                                  toLower(coalesce(a.entity_key, '')) CONTAINS term
+                                  OR toLower(coalesce(b.entity_key, '')) CONTAINS term]) AS id_hits
+                        WITH a, r, b,
+                             size([term IN $terms WHERE
+                                  toLower(coalesce(a.entity_key, '')) CONTAINS term
+                                  OR toLower(coalesce(a.name, '')) CONTAINS term
+                                  OR toLower(coalesce(b.entity_key, '')) CONTAINS term
+                                  OR toLower(coalesce(b.name, '')) CONTAINS term]) AS matched,
+                             title_hits * 6 + id_hits * 4 AS score
                         RETURN a.entity_key AS subject,
                                type(r) AS predicate,
                                b.entity_key AS object,
                                coalesce(r.source_refs, []) AS source_refs,
-                               coalesce(r.evidence_ids, []) AS evidence_ids
-                        ORDER BY subject, predicate, object
+                               coalesce(r.evidence_ids, []) AS evidence_ids,
+                               matched, score
+                        ORDER BY matched DESC, score DESC, subject, predicate, object
                         LIMIT $limit
                         """,
                         case_id=case_id,
@@ -1462,8 +1545,8 @@ class Neo4jKnowledgeGraph:
                     )
                 ]
                 add_rows(observed_rows)
-        facts.sort(key=lambda fact: (fact.subject, fact.predicate, fact.object))
-        return facts[:effective_limit]
+        candidates.sort(key=lambda item: (-item[0], -item[1], item[2], item[3], item[4]))
+        return [item[5] for item in candidates[:effective_limit]]
 
 
 __all__ = [

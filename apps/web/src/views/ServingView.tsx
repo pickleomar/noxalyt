@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useResource } from '../api';
-import { Notice, Pill, postJson } from '../components';
+import { CopyButton, Notice, Pill, postJson } from '../components';
 import { Link, useSession } from '../router';
 import type { ServingActive, ServingProfile, ServingProfilesResponse } from '../types';
 
@@ -23,7 +23,7 @@ function ProfileMeta({ profile }: { profile: ServingProfile }) {
   return <dl className="metadata serving-meta">
     <div><dt>Provider</dt><dd>{profile.provider ?? '—'}</dd></div>
     <div><dt>Model alias</dt><dd>{profile.alias ?? '—'}</dd></div>
-    <div><dt>Context</dt><dd>{profile.context ?? '—'}</dd></div>
+    <div><dt>Context (tokens)</dt><dd>{profile.context ?? '—'}</dd></div>
     <div><dt>Output tokens</dt><dd>{profile.output_tokens ?? '—'}</dd></div>
     <div><dt>Timeout</dt><dd>{profile.timeout != null ? `${profile.timeout}s` : '—'}</dd></div>
     <div><dt>Quantization</dt><dd>{profile.quantization || '—'}</dd></div>
@@ -50,7 +50,7 @@ export function ServingView() {
   }, [active.data, profiles.data, selected]);
 
   async function switchProfile() {
-    if (!selected) return;
+    if (!selected || !window.confirm("Use "+selected+" for new investigations?")) return;
     setBusy('switch');
     setError('');
     setMessage('');
@@ -67,6 +67,7 @@ export function ServingView() {
   }
 
   async function resetProfile() {
+    if (!window.confirm('Restore the default profile for new investigations?')) return;
     setBusy('reset');
     setError('');
     setMessage('');
@@ -91,12 +92,7 @@ export function ServingView() {
   return <div className="page serving-page">
     <header className="page-header">
       <div>
-        <p className="eyebrow">Inference workspace</p>
         <h1>Inference profiles</h1>
-        <p className="page-lede">
-          Choose which operator-configured local inference profile new investigations use. Noxalyt does not start,
-          stop, or reconfigure Ollama or vLLM; probe status only reads local health metadata.
-        </p>
       </div>
       <div className="inline-actions">
         <button className="secondary" onClick={() => setRevision(value => value + 1)} disabled={busy !== ''}>
@@ -132,7 +128,7 @@ export function ServingView() {
           <dl className="metadata serving-meta">
             <div><dt>Provider</dt><dd>{String(activeData.profile?.provider ?? '—')}</dd></div>
             <div><dt>Model alias</dt><dd>{String(activeData.profile?.alias ?? '—')}</dd></div>
-            <div><dt>Context</dt><dd>{String(activeData.profile?.context ?? '—')}</dd></div>
+            <div><dt>Context (tokens)</dt><dd>{String(activeData.profile?.context ?? '—')}</dd></div>
             <div><dt>Output tokens</dt><dd>{String(activeData.profile?.output_tokens ?? '—')}</dd></div>
             <div><dt>Timeout</dt><dd>{activeData.profile?.timeout != null ? `${String(activeData.profile.timeout)}s` : '—'}</dd></div>
             <div><dt>Local port</dt><dd>{String(activeData.profile?.port ?? '—')}</dd></div>
@@ -160,7 +156,7 @@ export function ServingView() {
             <div className="panel-heading">
               <div>
                 <h2>Allow-listed profiles</h2>
-                <span className="quiet">JSON files inside `NOXALYT_SERVING_PROFILES_DIR`</span>
+                <span className="quiet">Select a profile to review its settings.</span>
               </div>
               {profiles.data && <Pill>{validItems.length} valid / {items.length} files</Pill>}
             </div>
@@ -173,31 +169,23 @@ export function ServingView() {
                       <label className="serving-profile-choice">
                         <input type="radio" name="serving-profile" value={profile.profile_id}
                           checked={selected === profile.profile_id}
-                          disabled={!profile.valid}
+                          disabled={!profile.valid || busy!==''}
                           onChange={() => setSelected(profile.profile_id)} />
                         <strong>{profile.profile_id}</strong>
                       </label>
                       <div className="inline-actions">
                         {profile.active && <Pill tone="verified">active</Pill>}
                         {!profile.valid && <Pill tone="attention">invalid</Pill>}
-                        {profile.valid && <Pill>{profile.provider} · {profile.alias}</Pill>}
+
                       </div>
                     </div>
                     {profile.valid ? <>
                       <ProfileMeta profile={profile} />
-                      {profile.fingerprint && <p className="quiet mono hash-wrap serving-fingerprint">fingerprint {profile.fingerprint}</p>}
+                      {profile.fingerprint && <details><summary>Profile fingerprint</summary><code>{profile.fingerprint}</code><CopyButton text={profile.fingerprint} label="profile fingerprint"/></details>}
                     </> : <Notice error>{profile.error || 'Profile could not be loaded.'}</Notice>}
                   </li>)}</ul>}
             <div className="inline-actions serving-switch-bar">
-              <label className="field serving-select-field">
-                <span>Profile to activate</span>
-                <select value={selected} onChange={event => setSelected(event.target.value)} disabled={!canAdmin || busy !== ''}>
-                  <option value="">Select a profile…</option>
-                  {validItems.map(profile => <option key={profile.profile_id} value={profile.profile_id}>
-                    {profile.profile_id} · {profile.provider} · {profile.alias}
-                  </option>)}
-                </select>
-              </label>
+              <span className="mono serving-select-field">{selected}</span>
               <button className="primary" onClick={switchProfile}
                 disabled={!canAdmin || busy !== '' || !selected || !selectedProfile?.valid || selected === activeData.profile_id}>
                 {busy === 'switch' ? 'Switching…' : 'Switch active profile'}

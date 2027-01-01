@@ -52,13 +52,18 @@ fields are rejected.
 - `evidence.search`: `case_id`, optional `evidence_ids` (1-32 unique IDs from
   the case scope), optional `max_records` (integer 1-32, default 32).
 - `retrieval.search`: `case_id`, `query` (1-512 chars), `mode`
-  (`vector|graph|hybrid`), optional `limit` (integer 1-5, default 3).
-- `graph.query`: `case_id`, `query` (1-512 chars), optional `limit` (1-5).
+  (`vector|graph|hybrid`), optional `limit` (integer 1-5, default 3), optional
+  `scopes` (1-8 allow-listed scope tags).
+- `graph.query`: `case_id`, `query` (1-512 chars), optional `limit` (1-5),
+  optional `scopes` (1-8 allow-listed scope tags).
 - `threat_intel.lookup`: `case_id`, `query` (1-512 chars), optional `limit` (1-5).
 
 `evidence.search` omitting `evidence_ids` resolves to the case's cited evidence
 IDs in alert order. Explicit evidence IDs outside the case scope are denied
-before the provider is called.
+before the provider is called. The RAG and knowledge-graph nodes derive their
+safe topic query and optional scopes from allow-listed evidence event kinds (or
+safe rule metadata) through `noxalyt.knowledge.retrieval_plan`; raw evidence
+fields are never copied into tool queries.
 
 ## 4. Scoped permissions
 
@@ -137,28 +142,33 @@ record only allow-listed metadata such as:
 ```
 
 Evidence traces add `requested_evidence_count`, `returned_count`,
-`unavailable_evidence_count`, `truncated_count`, and
-`projection: "safe-evidence-v1"`. Traces are stored in workflow state,
-checkpoints, and `InvestigationResult.tool_traces` for later audit/LLMOps
-surfaces.
+`unavailable_evidence_count`, `truncated_count`, and `projection`
+(`safe-evidence-v1` legacy or `safe-evidence-v2` for version 2 cases); version
+2 traces also record `omitted_evidence_count`. Traces are stored in workflow
+state, checkpoints, and `InvestigationResult.tool_traces` for later
+audit/LLMOps surfaces.
 
 ## 7. Operational evidence search
 
-`VerifiedEvidenceSearch(case, evidence_root, web_audit=False)` reuses
-`noxalyt.slm.evidence.build_packet`:
+`VerifiedEvidenceSearch(case, evidence_root, web_audit=None, projection=None)`
+reuses `noxalyt.slm.evidence.build_packet` and resolves the case's versioned
+projection by default:
 
 - raw records are re-verified against `raw_refs` and `raw_sha256` under the
   evidence root;
 - only allow-listed fields are projected, correlatable identifiers are
   pseudonymized per case, and `MAX_RECORDS = 32` / `MAX_VIEW_BYTES = 6000`
   bounds remain in force;
-- `unavailable_evidence_count` truthfully reports unresolved records and is
-  surfaced as a limitation rather than fabricated evidence;
+- version 2 prioritizes explicit anchors/triggers and high-signal records,
+  reports `unavailable_evidence_count` separately from
+  `omitted_evidence_count`, and surfaces both as limitations rather than
+  fabricating evidence;
 - raw records and physical paths are never returned to nodes, traces,
   checkpoints, or model packets.
 
 The investigation node cites only resolved safe-view evidence IDs and records
-a limitation when records are unavailable or the search window is truncated.
+a limitation when records are unavailable, omitted by the v2 budget, or the
+legacy search window is truncated.
 
 To enable operational evidence search with the stateful runner:
 

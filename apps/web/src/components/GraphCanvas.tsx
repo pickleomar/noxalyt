@@ -3,7 +3,14 @@ import cytoscape from 'cytoscape';
 import { edgeColor, nodeColor, type GraphEdge, type GraphNode } from '../graph';
 
 export function GraphCanvas({
-  nodes, edges, selectedNodeId, selectedEdgeId, onSelectNode, onSelectEdge, onExpandNode, onEngineError,
+  nodes,
+  edges,
+  selectedNodeId,
+  selectedEdgeId,
+  onSelectNode,
+  onSelectEdge,
+  onExpandNode,
+  onEngineError,
 }: {
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -27,7 +34,7 @@ export function GraphCanvas({
         elements: [],
         minZoom: 0.2,
         maxZoom: 3,
-        wheelSensitivity: 0.25,
+
         style: [
           {
             selector: 'node',
@@ -39,14 +46,15 @@ export function GraphCanvas({
               height: 30,
               label: 'data(label)',
               color: '#e7edf5',
-              'font-size': 10,
-              'font-family': 'Inter, system-ui, sans-serif',
+              'font-size': 12,
+              'min-zoomed-font-size': 8,
+              'font-family': getComputedStyle(document.documentElement).fontFamily,
               'text-valign': 'bottom',
               'text-halign': 'center',
               'text-margin-y': 5,
               'text-wrap': 'wrap',
               'text-max-width': 120,
-              'text-background-color': '#0c1119',
+              'text-background-color': '#101519',
               'text-background-opacity': 0.78,
               'text-background-padding': '2px',
             },
@@ -68,32 +76,39 @@ export function GraphCanvas({
               'target-arrow-shape': 'triangle',
               'arrow-scale': 0.75,
               'curve-style': 'bezier',
+              'control-point-step-size': 64,
               label: 'data(label)',
               color: '#a7b5c8',
-              'font-size': 8,
+              'font-size': 11,
+              'min-zoomed-font-size': 9,
               'text-rotation': 'autorotate',
-              'text-background-color': '#0c1119',
+              'text-background-color': '#101519',
               'text-background-opacity': 0.72,
               'text-background-padding': '1px',
               opacity: 0.92,
             },
           },
           {
+            selector: '.dim',
+            style: { opacity: 0.23 },
+          },
+          { selector: 'edge.near', style: { 'line-color': '#72e9ed', 'target-arrow-color': '#72e9ed' } },
+          {
             selector: 'node.selected',
-            style: { 'border-width': 4, 'border-color': '#f1d29a', width: 36, height: 36 },
+            style: { 'border-width': 4, 'border-color': '#72e9ed', width: 36, height: 36 },
           },
           {
             selector: 'edge.selected',
-            style: { width: 3.2, 'line-color': '#f1d29a', 'target-arrow-color': '#f1d29a' },
+            style: { width: 3.2, 'line-color': '#72e9ed', 'target-arrow-color': '#72e9ed' },
           },
         ] as unknown as cytoscape.StylesheetJson,
       });
-      instance.on('tap', 'node', event => callbacks.current.onSelectNode(event.target.id()));
-      instance.on('tap', 'edge', event => callbacks.current.onSelectEdge(event.target.id()));
-      instance.on('tap', event => {
+      instance.on('tap', 'node', (event) => callbacks.current.onSelectNode(event.target.id()));
+      instance.on('tap', 'edge', (event) => callbacks.current.onSelectEdge(event.target.id()));
+      instance.on('tap', (event) => {
         if (event.target === instance) callbacks.current.onSelectNode(null);
       });
-      instance.on('dbltap', 'node', event => callbacks.current.onExpandNode(event.target.id()));
+      instance.on('dbltap', 'node', (event) => callbacks.current.onExpandNode(event.target.id()));
       cy.current = instance;
     } catch {
       onEngineError();
@@ -117,9 +132,9 @@ export function GraphCanvas({
   useEffect(() => {
     const instance = cy.current;
     if (!instance) return;
-    const nodeIds = new Set(nodes.map(node => node.id));
+    const nodeIds = new Set(nodes.map((node) => node.id));
     const elements: cytoscape.ElementDefinition[] = [
-      ...nodes.map(node => ({
+      ...nodes.map((node) => ({
         data: {
           id: node.id,
           label: node.name.length > 28 ? `${node.name.slice(0, 26)}…` : node.name,
@@ -129,23 +144,26 @@ export function GraphCanvas({
           borderColor: node.scope === 'reference' ? '#34485f' : '#16232f',
         },
       })),
-      ...edges.filter(edge => nodeIds.has(edge.source_id) && nodeIds.has(edge.target_id)).map(edge => ({
-        data: {
-          id: edge.id,
-          source: edge.source_id,
-          target: edge.target_id,
-          label: `${edge.type.replaceAll('_', ' ').toLowerCase()} · ${edge.scope}`,
-          type: edge.type,
-          scope: edge.scope,
-          color: edgeColor(edge.scope),
-        },
-      })),
+      ...edges
+        .filter((edge) => nodeIds.has(edge.source_id) && nodeIds.has(edge.target_id))
+        .map((edge) => ({
+          data: {
+            id: edge.id,
+            source: edge.source_id,
+            target: edge.target_id,
+            label: edge.type.replaceAll('_', ' ').toLowerCase(),
+            type: edge.type,
+            scope: edge.scope,
+            color: edgeColor(edge.scope),
+          },
+        })),
     ];
     instance.elements().remove();
     instance.add(elements);
     if (elements.length) {
       const layout = instance.layout({
-        name: 'cose',
+        name: nodes.length <= 8 ? 'circle' : 'cose',
+        radius: Math.max(155, nodes.length * 38),
         animate: false,
         fit: true,
         padding: 34,
@@ -164,10 +182,34 @@ export function GraphCanvas({
   useEffect(() => {
     const instance = cy.current;
     if (!instance) return;
-    instance.$('.selected').removeClass('selected');
+    instance.elements().removeClass('selected dim near');
+    const focus = instance.getElementById(selectedEdgeId || selectedNodeId || '');
+    if (focus.length) {
+      const nearby = selectedEdgeId ? focus.union(focus.connectedNodes()) : focus.closedNeighborhood();
+      instance.elements().difference(nearby).addClass('dim');
+      nearby.edges().addClass('near');
+    }
     if (selectedNodeId) instance.getElementById(selectedNodeId).addClass('selected');
     if (selectedEdgeId) instance.getElementById(selectedEdgeId).addClass('selected');
   }, [selectedNodeId, selectedEdgeId, nodes, edges]);
 
-  return <div ref={container} className="graph-canvas" role="img" aria-label="Interactive entity relationship graph" />;
+  function zoom(scale: number) {
+    const graph = cy.current;
+    if (graph)
+      graph.zoom({ level: graph.zoom() * scale, renderedPosition: { x: graph.width() / 2, y: graph.height() / 2 } });
+  }
+  return (
+    <>
+      <div ref={container} className="graph-canvas" role="img" aria-label="Interactive entity relationship graph" />
+      <div className="inline-actions canvas-tools">
+        <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom(0.8)}>
+          −
+        </button>
+        <button onClick={() => cy.current?.fit(undefined, 34)}>Fit</button>
+        <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.25)}>
+          +
+        </button>
+      </div>
+    </>
+  );
 }

@@ -97,6 +97,23 @@ possible. The XSS stage leaves a script review, reports the product, and polls
 for the admin bot's leak. The admin bot runs Chromium through Playwright inside
 the `web-app` image.
 
+## Broad black-box OWASP campaign
+
+`blackbox-pentest.py` runs a wider, reproducible campaign against a fresh
+capture: endpoint/header recon, header-based access attempts, request-error and
+denial bursts, session fixation, IDOR enumeration across accounts and objects,
+JWT algorithm confusion, SSRF, file-path traversal, SQL injection/error/timing
+probes, unsafe GET state changes, stored script review chains, password-reset
+token prediction, and recovery bursts. It prints only status/count summaries
+and never prints flags, payloads, credentials, or response bodies.
+
+```sh
+python3 labs/web/blackbox-pentest.py --report /tmp/market-pentest.json
+```
+
+Run it against a freshly created capture and then process that run with the
+normal pipeline commands. Archived raw logs remain append-only.
+
 ## Evidence
 
 Raw Nginx and application JSONL records are appended automatically during
@@ -113,6 +130,21 @@ Application event types include `session_created`, `session_adopted`,
 `password_reset_used`, `fetch_request`, `file_access`, `csrf_grant`,
 `review_submitted`, `xss_report`, `xss_leak`, `support_access`, `admin_access`,
 `permission_denied`, and `flag_submission`.
+
+Fresh application captures also record the request `method` and Flask route
+template as `route` (never raw paths or query values). Existing archived
+captures predate these fields and remain unchanged; capture a fresh run when
+evaluating them, rather than rewriting archived logs.
+
+Fresh captures additionally record bounded semantic metadata instead of raw
+values: `object_access.owner_matches_actor`, `fetch_request.target_scope`
+(network category such as `loopback` or `private`),
+`file_access.path_scope` (`contained` or `escaped`),
+`csrf_grant.state_change` and `csrf_token_supplied`,
+`review_submitted.html_markup` and `script_markup`, and
+`password_reset_used.user_agent_sha256` and `session_sha256`. Raw fetch
+targets, requested filenames, review bodies, reset tokens, and user-agent
+strings are not retained in those fields.
 
 Logs omit request bodies, passwords, flags, raw tokens, cookies, raw SQL and
 query values. Nginx replaces client request IDs and returns `X-Request-ID`
@@ -160,10 +192,71 @@ See the [four-phase web investigation plan](../../docs/web-investigation-plan.md
 ## Detect patterns in a normalized run
 
 ```sh
-python3 pipeline.py detect-web --run RUN_ID
+python3 pipeline.py detect-web --run RUN_ID --adapter market
+python3 pipeline.py investigate-web --run RUN_ID
 ```
 
-The command writes `web-alerts.jsonl`, `web-observations.jsonl`,
+Use `--adapter enpcs` for ENPCS on the detection command; it preserves proxy
+request IDs and does not fabricate Market session lifecycle signals. Use
+`--adapter canonical` for records mapped into the generic canonical contract.
+Run both commands after changing a rule because the console reads the saved
+review bundle first. These checks run locally without an LLM.
+
+Alongside session changes, the detector checks distinct request IDs within
+each scope and host. The following defaults are starting points for review.
+
+| Pattern | Group by | Trigger |
+| --- | --- | --- |
+| HTTP 400 | Source IP | 20 in 60 seconds |
+| HTTP 401 and 403 combined | Source IP | 5 in 60 seconds |
+| HTTP 5xx | Source IP | 3 in 5 minutes |
+| Successful password resets (Market) | Account | 3 in 5 minutes |
+
+An alert cites the requests that first reached the threshold. A continuous
+burst produces one alert until a gap longer than the rule window. Shared IPs,
+client retries and service faults can explain these patterns. A verified
+finding establishes that the pattern occurred. Intent still needs review.
+
+### Semantic web rules
+
+Fresh Market and ENPCS captures also feed versioned semantic rules over
+canonical observations. Each alert records its rule version, window/threshold
+settings, summary, limitation, anchor/trigger event IDs, and cited evidence.
+Investigation reruns the rule against hash-verified raw records, so removing or
+changing a citation cannot confirm a finding. Ambiguous single signals are
+stored as observations instead of alerts.
+
+| Rule ID | Explicit alert trigger | Observation / limitation notes |
+| --- | --- | --- |
+| `web-session-fixation` | Query-supplied session authenticated without rotation | Pre-supplied identifiers can be intentional embedding/SSO flows. |
+| `web-cross-owner-object-access` | Viewed object recorded as owned by another account | Does not establish object sensitivity or policy intent. |
+| `web-token-algorithm-mismatch` | Token accepted with unexpected algorithm | Rejected mismatch is an observation; alert establishes verifier weakness, not token author. |
+| `web-internal-target-fetch` | Server fetched loopback/private/reserved target | Failed internal fetch is an observation; legitimate integrations are possible. |
+| `web-path-traversal-read` | Escaped file path read | Escaped path that was not found is an observation; filename/content are omitted. |
+| `web-unsafe-state-change` | State-changing grant accepted on GET without CSRF token | Establishes acceptance, not who initiated it. |
+| `web-stored-script-exfiltration` | Stored script review, moderation report, and collection endpoint receive data within 300s | Script review alone is an observation; payload contents are not recorded. |
+| `web-search-latency-burst` | 5 searches taking at least 200 ms each within 60s by one account | Slow queries can have benign causes and do not prove SQL injection. |
+| `web-password-reset-client-change` | Two completed resets for one account from different user-agent fingerprints within 300s | Multiple devices are possible; does not establish token theft. |
+| `web-prototype-key-override` | Accepted override containing prototype-related keys | Rejected override is an observation; raw payload is never recorded. |
+| `web-concurrent-purchase-overlap` | Two successful purchases report the same pre-purchase balance within 10s | Indicates overlapping stale-balance purchases, not intent or loss amount. |
+| `web-sql-statement-burst` | 3 SQL statement events from one account within 60s | Records statement categories only; does not show SQL text. |
+| `web-sql-outfile-write` | File write correlated with an authenticated SQL statement request | Records filename length/digest only, not contents. |
+
+The semantic policy is versioned and configurable in
+`noxalyt.detection.web_semantics.SemanticPolicy`. `detect-web` exposes its
+main knobs as `--semantic-window-seconds`, `--search-window-seconds`,
+`--search-threshold`, `--search-min-duration-ms`,
+`--purchase-window-seconds`, `--sql-window-seconds`, and
+`--sql-threshold`. ENPCS uses its own adapter and does not invent Market
+session events. To tune a burst rule, append e.g.
+`--burst web-server-error-burst 5 300` to `detect-web`. Check
+`web-detection-report.json` for thresholds, rule metadata, and coverage. Partial coverage can mean HTTP requests were evaluated
+while the session rule lacked sign-ins or client changes. Version 2 scores
+session changes and semantic rules by default. For an archived, unscoped Market
+run originally using version 1, append `--session-version 1` to preserve the
+old classification; legacy replay skips semantic rules.
+
+Detection writes `web-alerts.jsonl`, `web-observations.jsonl`,
 `web-alerts.csv`, and `web-detection-report.json` to the run's `detection/`
 directory. The CSV includes observations that stayed below the alert threshold.
 The command reads
@@ -259,10 +352,20 @@ run=RUN_ID
 python3 pipeline.py shadow-web --run "$run" --tenant lab --deployment market
 ```
 
-The worker checks the journal every five seconds by default. When records have
-changed, it publishes a complete evaluation with observations, potential
+The worker checks the journal every five seconds by default. It auto-detects
+the `enpcs` adapter from the run ID or capture scope and otherwise uses
+`market`; pass `--adapter enpcs` (or `market`/`canonical`) to override. The
+selected adapter and `run_id` are recorded in `shadow-status.json`. When records
+have changed, it publishes a complete evaluation with observations, potential
 alerts, findings, and evidence. An unchanged journal is skipped, including
 after a worker restart. Use `--once` for a single evaluation.
+
+For an ENPCS journal, use `--deployment enpcs` and, if needed,
+`--adapter enpcs`. Live shadow comparison uses the version 2 evidence
+projection (`web-audit-v2`), which keeps explicit alert triggers/anchors and
+high-signal records within the 32-record / 6,000-byte limits and reports
+verified-but-omitted records separately from unavailable citations. Exported
+`web-audit-v1` benchmark baselines remain unchanged.
 
 Start the built dashboard against the shadow feed:
 
@@ -273,7 +376,9 @@ NOXALYT_SHADOW_DIR="$run/live/lab/market/shadow" NOXALYT_CASE_DB="$run/review/ca
 ```
 
 The dashboard refreshes its shadow queues while open. Observations and
-potential alerts have inspectable evidence. Shadow alerts are read-only,
-and saved cases remain accessible from their existing database. The worker
-has no notification or response actions. It replays the full journal when
-a batch changes, so use this mode for the lab and evaluation workloads.
+potential alerts have inspectable evidence. Shadow sources and their cases are
+read-only: opening a case, starting an investigation, and starting or resuming
+a workflow are refused for shadow sources, while saved cases remain accessible
+from their existing database. The worker has no notification or response
+actions. It replays the full journal when a batch changes, so use this mode for
+the lab and evaluation workloads.

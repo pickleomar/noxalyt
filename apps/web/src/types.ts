@@ -10,6 +10,9 @@ export type Session = {
 export type Alert = {
   alert_id: string;
   rule_id: string;
+  rule_version?: number;
+  request_threshold?: number;
+  window_seconds?: number;
   username: string;
   host: string;
   source_ip: string;
@@ -32,6 +35,9 @@ export type SourceCoverage = {
   status?: string;
   observed_kinds?: string[];
   unobserved_session_kinds?: string[];
+  http_status_events?: number;
+  completed_reset_events?: number;
+  session_rule_version?: number;
   incomplete_session_events?: number;
   candidates_without_network_comparison?: number;
 };
@@ -134,7 +140,11 @@ export type ServingProfilesResponse = {
 };
 
 export const titles: Record<string, string> = {
-  'ssh-success-after-failures': 'SSH success after failures',
+  'ssh-success-after-failures': 'SSH login after repeated failures',
+  'web-bad-request-burst': 'Repeated bad requests (HTTP 400)',
+  'web-access-denial-burst': 'Repeated access denials (HTTP 401/403)',
+  'web-server-error-burst': 'Repeated server errors (HTTP 5xx)',
+  'web-password-reset-burst': 'Repeated password resets',
   'web-authenticated-session-client-change': 'Web session client change',
 };
 export const title = (rule: string) => titles[rule] ?? rule.replaceAll('-', ' ');

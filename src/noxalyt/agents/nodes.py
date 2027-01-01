@@ -12,6 +12,11 @@ from noxalyt.agents.state import (
     safe_provenance,
 )
 from noxalyt.contracts import ActionProposal, RetrievalResult
+from noxalyt.knowledge.retrieval_plan import (
+    plan_retrieval,
+    topics_from_case_context,
+    topics_from_events,
+)
 from noxalyt.serving import VersionedServingAdapter
 from noxalyt.slm.investigate import InvestigationError
 from noxalyt.tools.gateway import ReadOnlyToolGateway, ThreatIntelLookup, ToolCallResult
@@ -47,6 +52,7 @@ def _clone_state(state: dict[str, Any]) -> dict[str, Any]:
         "findings",
         "retrieval_refs",
         "retrieval_provenance",
+        "retrieval_topics",
         "tool_traces",
         "limitations",
         "proposed_actions",
@@ -164,7 +170,7 @@ def _triage(state: dict[str, Any], deps: NodeDependencies, actor: str) -> None:
     )
 
 
-def _model_review(state, client, actor, events, unavailable):
+def _model_review(state, client, actor, events, unavailable, omitted=None):
     # Derive observations locally. Model prose may repeat sensitive data or
     # contradict the event kind, so checkpoint only validated codes and IDs.
     groups = {}
@@ -176,6 +182,8 @@ def _model_review(state, client, actor, events, unavailable):
             f"Verified {len(ids)} event(s) of kind {kind}.", evidence_ids=ids,
         ))
     packet = {"events": events, "unavailable_evidence_count": unavailable}
+    if omitted is not None:
+        packet["omitted_evidence_count"] = omitted
     try:
         result = client.investigate(state["config"]["model"], packet)
     except InvestigationError as exc:
@@ -231,6 +239,11 @@ def _investigation(state: dict[str, Any], deps: NodeDependencies, actor: str) ->
         )
         if isinstance(outcome.value, dict):
             events = outcome.value.get("events", [])
+            if not isinstance(events, list):
+                events = []
+            observed_topics = topics_from_events(events)
+            if observed_topics:
+                state["retrieval_topics"] = observed_topics
             resolved_ids = [
                 event["evidence_id"]
                 for event in events
@@ -250,20 +263,34 @@ def _investigation(state: dict[str, Any], deps: NodeDependencies, actor: str) ->
                     f"Operational evidence search reported {unavailable} "
                     "unavailable cited record(s)."
                 )
+            projection = outcome.value.get("projection")
+            omitted = outcome.value.get("omitted_evidence_count", 0)
+            if type(omitted) is not int or omitted < 0:
+                omitted = 0
             truncated = outcome.value.get("truncated_count", 0)
-            if type(truncated) is int and truncated > 0:
+            if projection == "safe-evidence-v2":
+                if omitted > 0:
+                    state["limitations"].append(
+                        f"Operational evidence search omitted {omitted} verified cited "
+                        "record(s) to stay within the evidence budget."
+                    )
+            elif type(truncated) is int and truncated > 0:
                 state["limitations"].append(
                     f"Operational evidence search window was truncated by {truncated} record(s)."
                 )
             if deps.inference and events:
-                if outcome.value.get("projection") == "safe-evidence-v1":
+                if projection == "safe-evidence-v1":
                     _model_review(state, deps.inference, actor, events, unavailable + truncated)
+                elif projection == "safe-evidence-v2":
+                    _model_review(state, deps.inference, actor, events, unavailable, omitted)
                 else:
                     state["limitations"].append("Model skipped because the evidence projection is unknown.")
         else:
             state["limitations"].append(
                 _tool_limitation(outcome, "evidence.search")
             )
+    if not state.get("retrieval_topics"):
+        state["retrieval_topics"] = topics_from_case_context(context)
     _append_trace(
         state,
         tool="evidence.inventory",
@@ -291,17 +318,20 @@ def _rag(state: dict[str, Any], deps: NodeDependencies, actor: str) -> None:
                 "Reference knowledge retrieval is disabled by retrieval_mode=none."
             )
         return
-    query = f"case:{state['case_id']} approved reference knowledge"
+    plan = plan_retrieval(state.get("retrieval_topics", []))
+    arguments = {
+        "case_id": state["case_id"],
+        "query": plan.query,
+        "mode": "vector",
+        "limit": 3,
+    }
+    if plan.scopes:
+        arguments["scopes"] = list(plan.scopes)
     outcome = _call_tool(
         state,
         deps,
         tool="retrieval.search",
-        arguments={
-            "case_id": state["case_id"],
-            "query": query,
-            "mode": "vector",
-            "limit": 3,
-        },
+        arguments=arguments,
         node="rag",
         actor=actor,
     )
@@ -336,16 +366,19 @@ def _knowledge_graph(state: dict[str, Any], deps: NodeDependencies, actor: str) 
             reason="retrieval_mode_without_graph",
         )
         return
-    query = f"case:{state['case_id']} approved knowledge graph facts"
+    plan = plan_retrieval(state.get("retrieval_topics", []))
+    arguments = {
+        "case_id": state["case_id"],
+        "query": plan.query,
+        "limit": 3,
+    }
+    if plan.scopes:
+        arguments["scopes"] = list(plan.scopes)
     outcome = _call_tool(
         state,
         deps,
         tool="graph.query",
-        arguments={
-            "case_id": state["case_id"],
-            "query": query,
-            "limit": 3,
-        },
+        arguments=arguments,
         node="knowledge_graph",
         actor=actor,
     )
@@ -383,7 +416,8 @@ def _threat_intelligence(state: dict[str, Any], deps: NodeDependencies, actor: s
             reason="retrieval_mode_none",
         )
         return
-    query = f"case:{state['case_id']} threat intelligence context"
+    plan = plan_retrieval(state.get("retrieval_topics", []))
+    query = f"{plan.query} threat intelligence context case:{state['case_id']}"
     outcome = _call_tool(
         state,
         deps,

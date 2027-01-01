@@ -260,6 +260,65 @@ class WorkflowRunnerTests(unittest.TestCase):
         self.assertEqual(rag_trace["status"], "error")
         self.assertEqual(rag_trace["error_type"], "RuntimeError")
 
+    def test_rag_plan_uses_observed_evidence_topics_and_scopes(self):
+        case = {
+            "alert": {
+                "alert_id": "alert-rag-1",
+                "rule_id": "web-token-algorithm-mismatch",
+                "evidence_ids": ["evt-1"],
+            },
+            "evidence": {},
+        }
+
+        def evidence(arguments):
+            return {
+                "events": [{
+                    "evidence_id": "evt-1",
+                    "kind": "web_token_rejected",
+                    "timestamp": "2026-12-30T10:00:00Z",
+                    "outcome": "alg_mismatch",
+                }],
+                "unavailable_evidence_count": 0,
+                "projection": "safe-evidence-v2",
+            }
+
+        retrieval = TrackingRetrieval()
+        runner = StatefulWorkflowRunner(
+            self.store, evidence_search_provider=evidence,
+        )
+        result = runner.run(
+            "case-rag-1", self.config("hybrid"), case, retrieval,
+        )
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(len(retrieval.calls), 2)
+        self.assertIn("JWT", retrieval.calls[0].query)
+        self.assertEqual(retrieval.calls[0].scopes, ["jwt"])
+        self.assertEqual(retrieval.calls[1].scopes, ["jwt"])
+        self.assertIn("JWT", retrieval.calls[1].query)
+        state = self.store.get_latest_checkpoint(result.run_id)["state"]
+        self.assertEqual(state["retrieval_topics"], ["jwt"])
+        self.assertNotIn("raw/", json.dumps(state))
+        self.assertNotIn("alg_mismatch", json.dumps(state["retrieval_topics"]))
+
+    def test_rag_plan_falls_back_to_safe_rule_context_without_evidence(self):
+        case = {
+            "alert": {
+                "alert_id": "alert-rag-2",
+                "rule_id": "web-sql-outfile-write",
+                "evidence_ids": ["evt-1"],
+            },
+            "evidence": {},
+        }
+        retrieval = TrackingRetrieval()
+        result = StatefulWorkflowRunner(self.store).run(
+            "case-rag-2", self.config("vector"), case, retrieval,
+        )
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(retrieval.calls[0].scopes, ["filesystem", "injection"])
+        self.assertIn("SQL injection", retrieval.calls[0].query)
+        self.assertIn("path traversal", retrieval.calls[0].query)
+        self.assertNotIn("case-rag-2", retrieval.calls[0].query)
+
     def test_optional_threat_intel_and_proposal_paths_are_cited_and_redacted(self):
         def lookup(query: str, case_id: str) -> RetrievalResult:
             self.assertEqual(case_id, "case-1")

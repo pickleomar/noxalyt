@@ -9,7 +9,7 @@ import sqlite3
 from uuid import uuid4
 
 from noxalyt.llmops.registry import record_slm_investigation
-from noxalyt.slm.evidence import build_packet
+from noxalyt.slm.evidence import build_case_packet
 from noxalyt.slm.investigate import InvestigationError
 
 
@@ -167,7 +167,7 @@ class InvestigationJobs:
             config = self._fallback_config(model)
         inference = self._resolve_snapshot(config, model, snapshot)
         try:
-            packet = build_packet(case["alert"]["evidence_ids"], case["evidence"], self.evidence_root)
+            packet = build_case_packet(case, self.evidence_root)
             result = inference.client.investigate(model, packet)
         except InvestigationError as exc:
             error = str(exc)

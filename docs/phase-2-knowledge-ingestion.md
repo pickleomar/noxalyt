@@ -74,16 +74,21 @@ content or chunking version changes.
 
 Under `data/knowledge/sources/`:
 
-- `runbooks/ssh-bruteforce-triage.md`
-- `runbooks/web-request-triage.md`
-- `mitre-attack/techniques.jsonl` — 3 curated technique records
-- `cwe/weaknesses.jsonl` — 3 curated weakness records
-- `cve/cve-2021-44228.jsonl` — 1 curated CVE reference
+- `runbooks/` — 10 curated triage runbooks covering SSH, web request,
+  injection, XSS, access-control, SSRF, file-access, authentication,
+  business-logic, and dependency-vulnerability guidance
+- `mitre-attack/techniques.jsonl` — 6 curated ATT&CK technique records
+- `cwe/weaknesses.jsonl` — 15 curated weakness records
+- `owasp/guidance.jsonl` — 9 curated OWASP Top 10 and cheat-sheet guidance
+  records
+- `cve/` — 27 curated CVE/advisory records for Log4j, PyJWT and JWT
+  libraries, Flask, cryptography, OpenSSH, and NGINX
 - `threat-intel/safe-fixture.jsonl` — 1 synthetic safe fixture
 
 `data/knowledge/README.md` documents the format and the sensitive-data
-boundary. The current corpus has 10 approved documents and no raw telemetry,
-secrets, payloads, SQL text, file contents, flags, or held-out labels.
+boundary. The current corpus has 68 approved documents/chunks, zero redactions,
+and no raw telemetry, secrets, payloads, SQL text, file contents, flags, or
+held-out labels.
 
 ## Dependencies
 
