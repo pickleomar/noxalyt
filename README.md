@@ -1001,21 +1001,5 @@ PYTHONPATH=src python -m noxalyt.knowledge.retrieval_eval \
 
 The offline evaluation reproduced 36/36 passes with mean provenance coverage 1.000. The latency table uses the archived Neo4j evaluation. [Optional integration commands](docs/retrieval.md#verification-commands)
 
-</details>
-
-<details>
-<summary><strong>Five-minute demo</strong></summary>
-
-| Time | What to show |
-|---|---|
-| 0:00–0:35 | Open the ENPCS attacked capture. Explain why 325 events produced 15 alerts and why session coverage is partial. |
-| 0:35–1:20 | Inspect an overlapping purchase pair and compare the recorded balances with the expected debit. |
-| 1:20–2:00 | Switch to Market. Show the cross-owner reads, then contrast an alert with a lower-confidence observation. |
-| 2:00–2:45 | Open a web investigation. Trace an evidence ID, compare model advice with a verified fact and inspect a graph relationship. |
-| 2:45–3:30 | Review the exact sandbox proposal, approve it, execute separately and inspect the receipt. |
-| 3:30–4:25 | After importing the benchmarks, inspect the two black-box summaries in LLMOps. Explain a schema rejection and a missed review window. |
-| 4:25–5:00 | Show why the fastest batch gave a longer analyst wait. Close with the limits of the replay results. |
-
-</details>
 
 [Back to top](#noxalyt)
