@@ -15,11 +15,13 @@ from noxalyt.contracts import (
     AuditEvent,
     ExecutionReceipt,
     InvestigationResult,
+    RunRecord,
     WorkflowConfig,
 )
+from noxalyt.llmops.config import config_identity
 from noxalyt.response.policy import proposal_sha256
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 5
 
 
 def _now() -> str:
@@ -134,6 +136,58 @@ _MIGRATIONS = (
             proposal_id TEXT NOT NULL,
             proposal_sha256 TEXT NOT NULL,
             claimed_at TEXT NOT NULL
+        )""",
+    )),
+    (4, (
+        """CREATE TABLE IF NOT EXISTS llmops_config_versions (
+            config_version TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            config_sha256 TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS llmops_config_versions_kind ON llmops_config_versions(kind, created_at DESC)",
+        """CREATE TABLE IF NOT EXISTS llmops_runs (
+            run_id TEXT PRIMARY KEY,
+            config_version TEXT NOT NULL,
+            source_type TEXT NOT NULL,
+            source_ref TEXT,
+            dataset TEXT NOT NULL,
+            model TEXT NOT NULL,
+            prompt_version TEXT NOT NULL,
+            retrieval_mode TEXT NOT NULL,
+            agent_mode TEXT NOT NULL,
+            status TEXT NOT NULL,
+            metrics_json TEXT NOT NULL,
+            failures_json TEXT NOT NULL,
+            detail_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS llmops_runs_created ON llmops_runs(created_at DESC, run_id)",
+        "CREATE INDEX IF NOT EXISTS llmops_runs_source ON llmops_runs(source_type, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS llmops_runs_config ON llmops_runs(config_version)",
+        "CREATE INDEX IF NOT EXISTS audit_events_event_type ON audit_events(event_type, id)",
+    )),
+    (5, (
+        """CREATE TABLE cases_v5 (
+            case_id TEXT PRIMARY KEY,
+            source_id TEXT NOT NULL DEFAULT 'legacy',
+            alert_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            snapshot TEXT NOT NULL,
+            UNIQUE(source_id, alert_id)
+        )""",
+        """INSERT INTO cases_v5(case_id, source_id, alert_id, created_at, snapshot)
+           SELECT case_id, 'legacy', alert_id, created_at, snapshot FROM cases""",
+        "DROP TABLE cases",
+        "ALTER TABLE cases_v5 RENAME TO cases",
+        "CREATE INDEX IF NOT EXISTS cases_created ON cases(created_at DESC, case_id)",
+        "CREATE INDEX IF NOT EXISTS cases_source_alert ON cases(source_id, alert_id)",
+        """CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
         )""",
     )),
 )
@@ -758,7 +812,283 @@ class SqliteStateStore:
             )
         return cursor.rowcount > 0
 
+    # LLMOps configuration versions and runs -----------------------------
+
+    @staticmethod
+    def _config_version_from_row(row) -> dict[str, Any]:
+        return {
+            "config_version": row[0],
+            "kind": row[1],
+            "config": _load(row[2]),
+            "config_sha256": row[3],
+            "created_at": row[4],
+        }
+
+    def save_config_version(self, *, kind: str, config: dict[str, Any]) -> dict[str, Any]:
+        """Persist an immutable content-addressed configuration version."""
+        config_version, config_sha256, canonical = config_identity(kind, config)
+        created_at = _now()
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                existing = db.execute(
+                    """SELECT config_version, kind, config_json, config_sha256, created_at
+                       FROM llmops_config_versions WHERE config_version = ?""",
+                    (config_version,),
+                ).fetchone()
+                if existing is not None:
+                    if existing[3] != config_sha256:
+                        raise ValueError("configuration version hash collision")
+                    db.rollback()
+                    return self._config_version_from_row(existing)
+                db.execute(
+                    """INSERT INTO llmops_config_versions
+                       (config_version, kind, config_json, config_sha256, created_at)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    (config_version, kind.strip(), canonical, config_sha256, created_at),
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return self.get_config_version(config_version)
+
+    def get_config_version(self, config_version: str) -> dict[str, Any] | None:
+        if not isinstance(config_version, str) or not config_version.strip():
+            return None
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT config_version, kind, config_json, config_sha256, created_at
+                   FROM llmops_config_versions WHERE config_version = ?""",
+                (config_version,),
+            ).fetchone()
+        return self._config_version_from_row(row) if row else None
+
+    def list_config_versions(self, *, limit: int = 50,
+                             offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        if type(offset) is not int or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
+        with closing(self._connect()) as db:
+            total = db.execute("SELECT count(*) FROM llmops_config_versions").fetchone()[0]
+            rows = db.execute(
+                """SELECT config_version, kind, config_json, config_sha256, created_at
+                   FROM llmops_config_versions
+                   ORDER BY created_at DESC, config_version LIMIT ? OFFSET ?""",
+                (limit, offset),
+            ).fetchall()
+        return [self._config_version_from_row(row) for row in rows], total
+
+    @staticmethod
+    def _llmops_run_from_row(row, *, include_detail: bool = False) -> dict[str, Any]:
+        result = {
+            "run_id": row[0],
+            "config_version": row[1],
+            "source_type": row[2],
+            "source_ref": row[3],
+            "dataset": row[4],
+            "model": row[5],
+            "prompt_version": row[6],
+            "retrieval_mode": row[7],
+            "agent_mode": row[8],
+            "status": row[9],
+            "metrics": _load(row[10]),
+            "failures": _load(row[11]),
+            "created_at": row[13],
+            "updated_at": row[14],
+        }
+        if include_detail:
+            result["detail"] = _load(row[12])
+        return result
+
+    def save_llmops_run(
+        self,
+        record: RunRecord,
+        *,
+        source_type: str,
+        status: str,
+        source_ref: str | None = None,
+        detail: dict[str, Any] | None = None,
+        audit_event: AuditEvent | None = None,
+        audit_payload: dict[str, Any] | None = None,
+        created_at: str | None = None,
+    ) -> tuple[dict[str, Any], bool]:
+        """Upsert one redacted run record; return ``(saved, inserted)``."""
+        if not isinstance(record, RunRecord):
+            raise ValueError("record must be a RunRecord")
+        required = {
+            "run_id": record.run_id,
+            "config_version": record.config_version,
+            "source_type": source_type,
+            "dataset": record.dataset,
+            "model": record.model,
+            "prompt_version": record.prompt_version,
+            "retrieval_mode": record.retrieval_mode,
+            "agent_mode": record.agent_mode,
+            "status": status,
+        }
+        for name, value in required.items():
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        if source_ref is not None and (not isinstance(source_ref, str) or not source_ref.strip()):
+            raise ValueError("source_ref must be a non-empty string or null")
+        if not isinstance(record.metrics, dict):
+            raise ValueError("metrics must be a JSON object")
+        if (not isinstance(record.failures, list)
+                or not all(isinstance(item, str) for item in record.failures)):
+            raise ValueError("failures must be a list of strings")
+        if detail is not None and not isinstance(detail, dict):
+            raise ValueError("detail must be a JSON object or null")
+        if audit_event is not None:
+            if not isinstance(audit_event, AuditEvent):
+                raise ValueError("audit_event must be an AuditEvent")
+            if audit_event.run_id != record.run_id:
+                raise ValueError("audit_event run_id must match the run record")
+        if audit_payload is not None and not isinstance(audit_payload, dict):
+            raise ValueError("audit_payload must be a JSON object or null")
+
+        now = _now()
+        timestamp = created_at or now
+        detail_json = _dump(detail or {})
+        with closing(self._connect()) as db:
+            try:
+                db.execute("BEGIN IMMEDIATE")
+                config_exists = db.execute(
+                    "SELECT 1 FROM llmops_config_versions WHERE config_version = ?",
+                    (record.config_version,),
+                ).fetchone()
+                if config_exists is None:
+                    raise ValueError("run references an unknown configuration version")
+                existing = db.execute(
+                    "SELECT 1 FROM llmops_runs WHERE run_id = ?", (record.run_id,)
+                ).fetchone()
+                if existing is None:
+                    db.execute(
+                        """INSERT INTO llmops_runs
+                           (run_id, config_version, source_type, source_ref, dataset,
+                            model, prompt_version, retrieval_mode, agent_mode, status,
+                            metrics_json, failures_json, detail_json, created_at, updated_at)
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (record.run_id, record.config_version, source_type.strip(),
+                         source_ref, record.dataset, record.model, record.prompt_version,
+                         record.retrieval_mode, record.agent_mode, status,
+                         _dump(record.metrics), _dump(record.failures), detail_json,
+                         timestamp, now),
+                    )
+                    if audit_event is not None:
+                        db.execute(
+                            """INSERT INTO audit_events
+                               (run_id, case_id, event_type, payload_ref, timestamp, payload_json)
+                               VALUES (?, ?, ?, ?, ?, ?)""",
+                            (audit_event.run_id, audit_event.case_id, audit_event.event_type,
+                             audit_event.payload_ref, audit_event.timestamp,
+                             _dump(audit_payload) if audit_payload is not None else None),
+                        )
+                else:
+                    db.execute(
+                        """UPDATE llmops_runs SET
+                             config_version = ?, source_type = ?, source_ref = ?, dataset = ?,
+                             model = ?, prompt_version = ?, retrieval_mode = ?, agent_mode = ?,
+                             status = ?, metrics_json = ?, failures_json = ?, detail_json = ?,
+                             updated_at = ?
+                           WHERE run_id = ?""",
+                        (record.config_version, source_type.strip(), source_ref, record.dataset,
+                         record.model, record.prompt_version, record.retrieval_mode,
+                         record.agent_mode, status, _dump(record.metrics), _dump(record.failures),
+                         detail_json, now, record.run_id),
+                    )
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        saved = self.get_llmops_run(record.run_id)
+        if saved is None:
+            raise RuntimeError("LLMOps run was not persisted")
+        return saved, existing is None
+
+    def get_llmops_run(self, run_id: str) -> dict[str, Any] | None:
+        if not isinstance(run_id, str) or not run_id.strip():
+            return None
+        with closing(self._connect()) as db:
+            row = db.execute(
+                """SELECT run_id, config_version, source_type, source_ref, dataset,
+                          model, prompt_version, retrieval_mode, agent_mode, status,
+                          metrics_json, failures_json, detail_json, created_at, updated_at
+                   FROM llmops_runs WHERE run_id = ?""",
+                (run_id,),
+            ).fetchone()
+        return self._llmops_run_from_row(row, include_detail=True) if row else None
+
+    def list_llmops_runs(
+        self,
+        *,
+        source_type: str | None = None,
+        dataset: str | None = None,
+        model: str | None = None,
+        config_version: str | None = None,
+        status: str | None = None,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer between 1 and 100")
+        if type(offset) is not int or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
+        clauses, params = [], []
+        for column, value in (
+            ("source_type", source_type), ("dataset", dataset), ("model", model),
+            ("config_version", config_version), ("status", status),
+        ):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                params.append(value)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with closing(self._connect()) as db:
+            total = db.execute(
+                f"SELECT count(*) FROM llmops_runs {where}", params
+            ).fetchone()[0]
+            rows = db.execute(
+                f"""SELECT run_id, config_version, source_type, source_ref, dataset,
+                           model, prompt_version, retrieval_mode, agent_mode, status,
+                           metrics_json, failures_json, detail_json, created_at, updated_at
+                    FROM llmops_runs {where}
+                    ORDER BY created_at DESC, run_id LIMIT ? OFFSET ?""",
+                [*params, limit, offset],
+            ).fetchall()
+        return [self._llmops_run_from_row(row) for row in rows], total
+
     # Audit trail --------------------------------------------------------
+
+    # Local application settings ----------------------------------------
+
+    def get_setting(self, key: str) -> Any | None:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("setting key must be a non-empty string")
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT value_json FROM app_settings WHERE key = ?", (key,)
+            ).fetchone()
+        return _load(row[0]) if row is not None else None
+
+    def set_setting(self, key: str, value: Any) -> None:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("setting key must be a non-empty string")
+        with closing(self._connect()) as db, db:
+            db.execute(
+                """INSERT INTO app_settings(key, value_json, updated_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(key) DO UPDATE SET
+                     value_json = excluded.value_json,
+                     updated_at = excluded.updated_at""",
+                (key, _dump(value), _now()),
+            )
+
+    def delete_setting(self, key: str) -> None:
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("setting key must be a non-empty string")
+        with closing(self._connect()) as db, db:
+            db.execute("DELETE FROM app_settings WHERE key = ?", (key,))
 
     def append_audit(self, event: AuditEvent, payload: dict | None = None) -> None:
         with closing(self._connect()) as db, db:
@@ -770,8 +1100,9 @@ class SqliteStateStore:
                  event.timestamp, _dump(payload) if payload is not None else None),
             )
 
-    def list_audit_events(self, *, case_id: str | None = None,
-                          run_id: str | None = None) -> list[dict[str, Any]]:
+    @staticmethod
+    def _audit_where(*, case_id: str | None = None, run_id: str | None = None,
+                     event_type: str | None = None) -> tuple[str, list[Any]]:
         clauses, params = [], []
         if case_id is not None:
             clauses.append("case_id = ?")
@@ -779,16 +1110,44 @@ class SqliteStateStore:
         if run_id is not None:
             clauses.append("run_id = ?")
             params.append(run_id)
+        if event_type is not None:
+            clauses.append("event_type = ?")
+            params.append(event_type)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        return where, params
+
+    def list_audit_events(self, *, case_id: str | None = None,
+                          run_id: str | None = None,
+                          event_type: str | None = None,
+                          limit: int | None = None,
+                          offset: int = 0) -> list[dict[str, Any]]:
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise ValueError("limit must be a positive integer or null")
+        if type(offset) is not int or offset < 0:
+            raise ValueError("offset must be a non-negative integer")
+        where, params = self._audit_where(
+            case_id=case_id, run_id=run_id, event_type=event_type
+        )
         with closing(self._connect()) as db:
             rows = db.execute(
                 f"""SELECT id, run_id, case_id, event_type, payload_ref, timestamp,
                            payload_json
-                    FROM audit_events {where} ORDER BY id""",
-                params,
+                    FROM audit_events {where} ORDER BY id LIMIT ? OFFSET ?""",
+                [*params, -1 if limit is None else limit, offset],
             ).fetchall()
         return [{
             "event_id": row[0], "run_id": row[1], "case_id": row[2],
             "event_type": row[3], "payload_ref": row[4], "timestamp": row[5],
             "payload": _load(row[6]),
         } for row in rows]
+
+    def count_audit_events(self, *, case_id: str | None = None,
+                           run_id: str | None = None,
+                           event_type: str | None = None) -> int:
+        where, params = self._audit_where(
+            case_id=case_id, run_id=run_id, event_type=event_type
+        )
+        with closing(self._connect()) as db:
+            return int(db.execute(
+                f"SELECT count(*) FROM audit_events {where}", params
+            ).fetchone()[0])

@@ -8,11 +8,14 @@ Versioned SLM serving (3.3) is implemented under `src/noxalyt/serving/` and
 documented in [`docs/slm-investigation.md`](slm-investigation.md); Phase 3.4
 inference comparisons and optimization scope decisions are documented in
 [`docs/phase-3.4-inference-optimization.md`](phase-3.4-inference-optimization.md).
-The analyst API still defaults to `FakeWorkflowRunner`;
-`StatefulWorkflowRunner` is injected explicitly and runs every read-only tool
-call through the gateway. When a `VersionedServingAdapter` is injected, the
-investigation node adds an evidence-only advisory model review; the model has
-no tool access and cannot execute actions.
+The analyst API defaults to `FakeWorkflowRunner` without a serving profile.
+Setting `NOXALYT_SERVING_PROFILE` wires `StatefulWorkflowRunner` with
+`propose_action=True`; the runner executes every read-only tool call through
+the gateway and creates only the deterministic `sandbox_noop` proposal in
+`proposed` status (no automatic execution). An explicitly injected runner
+retains control. When a `VersionedServingAdapter` is wired, the investigation
+node adds an evidence-only advisory model review; the model has no tool access
+and cannot execute actions.
 
 ## 1. Scope and safety boundary
 

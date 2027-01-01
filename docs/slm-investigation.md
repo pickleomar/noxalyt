@@ -110,20 +110,26 @@ ollama serve
 In a second terminal:
 
 ```sh
+cp .env.example .env
+# optionally edit NOXALYT_SERVING_PROFILE / NOXALYT_DATA_ROOT / auth in .env
 npm --prefix apps/web ci
 npm --prefix apps/web run build
-NOXALYT_SHADOW_DIR= NOXALYT_SLM_MODEL=mist \
-  .venv/bin/python -m uvicorn apps.api.main:create_app \
-  --factory --host 127.0.0.1 --port 8001
+.venv/bin/python -m apps.api --check
+.venv/bin/python -m apps.api
 ```
 
-Use the existing run's `NOXALYT_DATA_DIR` and `NOXALYT_CASE_DB` if reviewing a
-saved web case. The defaults use the bundled SSH review and
-`data/local/cases.sqlite3`. Open the SSH alert as a case, then choose
-**Run AI investigation**. Use `NOXALYT_SLM_MODEL=qwen-small` to select the
-smaller standard Qwen if MiST fails or is too slow on the laptop. The
-modified Qwen is available through the offline benchmark only.
-Use one dashboard worker per case database.
+Root `.env` is the single configuration source; the launcher loads it and
+runs from the repository root. The default `.env.example` uses
+`NOXALYT_SERVING_PROFILE=experiments/inference/profiles/mist-ollama-4096.json`
+and discovers the multi-lab sources under `NOXALYT_DATA_ROOT=data`, saving
+state in `data/local/cases.sqlite3`. Open a case in the console and choose
+**Run AI investigation**; the SLM job snapshots the active profile and records
+its serving config ID/fingerprint in LLMOps. Use **Inference** (`/serving`) to
+switch to another allow-listed profile such as a vLLM profile or offline
+`fake` profile, or reset to the `.env` default. To use a legacy single bundle,
+set `NOXALYT_DATA_DIR` in `.env`; for a saved web case you may also point
+`NOXALYT_CASE_DB` at its existing database. Use one dashboard worker per case
+database.
 
 ## Reproduce the pilot
 

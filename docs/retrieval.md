@@ -91,9 +91,15 @@ adapter:
 - Bolt: `bolt://127.0.0.1:17687`
 - Browser/HTTP: `http://127.0.0.1:17474`
 
-Credentials default to local development values and can be overridden through
-`deploy/knowledge/.env` (ignored). See `deploy/knowledge/README.md` for
-start/stop commands.
+Credentials default to local development values and are configured once in
+the ignored root `.env` (`NOXALYT_NEO4J_*`), shared by the API and Compose.
+Start/stop:
+
+```sh
+docker compose --env-file .env -f deploy/knowledge/compose.yaml up -d
+```
+
+See `deploy/knowledge/README.md` for details.
 
 `src/noxalyt/knowledge/graph.py` provides:
 
@@ -148,7 +154,7 @@ Environment variables for the local backend:
 
 | Variable | Default |
 |---|---|
-| `NOXALYT_RETRIEVAL_BACKEND` | `fake` (`local` enables the real service) |
+| `NOXALYT_RETRIEVAL_BACKEND` | `fake` when unset (`local` enables the real service; root `.env.example` sets `local`) |
 | `NOXALYT_KNOWLEDGE_INDEX` | `data/local/knowledge/index.sqlite3` |
 | `NOXALYT_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` |
 | `NOXALYT_EMBEDDING_CACHE` | FastEmbed default unless set |
@@ -221,8 +227,8 @@ NOXALYT_TEST_FASTEMBED=1 \
 NOXALYT_EMBEDDING_CACHE=data/local/knowledge/model-cache \
 .venv/bin/python -m unittest tests.test_vector_index.FastEmbedIntegrationTests -v
 
-# Start local Neo4j, then run optional real graph test
-docker compose -f deploy/knowledge/compose.yaml up -d
+# Start local Neo4j with the shared root .env, then run optional real graph test
+docker compose --env-file .env -f deploy/knowledge/compose.yaml up -d
 NOXALYT_TEST_NEO4J_URI=bolt://127.0.0.1:17687 \
 NOXALYT_TEST_NEO4J_USER=neo4j \
 NOXALYT_TEST_NEO4J_PASSWORD=noxalyt-local-dev \

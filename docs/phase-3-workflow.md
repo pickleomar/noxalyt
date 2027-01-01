@@ -10,8 +10,12 @@ optimization experiments are documented in
 the full security matrix (3.5) is documented in
 [`docs/phase-3.5-agent-security.md`](phase-3.5-agent-security.md), and the
 Phase 3 completion summary is [`docs/phase-3-completion.md`](phase-3-completion.md).
-The analyst API still defaults to `FakeWorkflowRunner`; the real deterministic
-workflow is injected explicitly for now.
+The analyst API defaults to `FakeWorkflowRunner` when no serving profile is
+configured. Setting `NOXALYT_SERVING_PROFILE` wires `StatefulWorkflowRunner`
+with `propose_action=True`, so the real six-node workflow creates the
+deterministic `sandbox_noop` proposal in `proposed` status while approval and
+execution remain separate analyst/admin actions. An explicitly injected runner
+retains control.
 
 ## 1. Dependency decision
 

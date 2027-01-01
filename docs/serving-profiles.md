@@ -1,10 +1,62 @@
 # Serving profiles
 
 The operator manages the engines. Noxalyt only calls local HTTP endpoints.
-With no profile, the benchmark and dashboard retain the existing Ollama
-defaults and the workflow API still uses the fake runner. A profile selects
-a provider, one registered alias and a set of limits. No service startup,
-weight download, model fallback or automatic retry occurs in the client.
+With no profile configured, the benchmark and legacy dashboard path retain the
+existing Ollama defaults and the workflow API still uses the fake runner. A
+profile selects a provider, one registered alias and a set of limits. No
+service startup, weight download, model fallback or automatic retry occurs in
+the client.
+
+## Runtime selection in the console
+
+Root `.env` is the single normal configuration source (shell environment
+variables still override it):
+
+```sh
+NOXALYT_SERVING_PROFILE=experiments/inference/profiles/mist-ollama-4096.json
+NOXALYT_SERVING_PROFILES_DIR=experiments/inference/profiles
+```
+
+`NOXALYT_SERVING_PROFILE` is the startup default and reset target. It must name
+a valid profile JSON file. `NOXALYT_SERVING_PROFILES_DIR` is the allow-list
+directory for runtime selection; it defaults to the startup profile's parent.
+Only JSON files directly inside that directory can be selected with
+`POST /api/serving/profile`; symlinks escaping the directory, `..` traversal,
+and arbitrary paths are rejected. `served_model` values are not returned by
+profile/active listings.
+
+Open **Inference** (`/serving`) or use the API:
+
+| Route | Role | Purpose |
+| --- | --- | --- |
+| `GET /api/serving/profiles` | `viewer` | Metadata-only listing of allow-listed profiles, validation state, active flag, fingerprints, and serving config IDs. Invalid files show a generic error, never raw content or paths. |
+| `GET /api/serving/active` | `viewer` | Active profile metadata, source (`env`, `saved`, or `env_fallback`), fingerprint, serving config ID, and metadata-only health probe. |
+| `POST /api/serving/profile` | `admin` | Body `{"profile_id": "<id>"}`; validates allow-list, persists the selection in SQLite `app_settings`, probes metadata-only health, and records a `serving.profile_changed` audit event (`run_id="serving-profile"`, `payload_ref="profile:<id>"`). |
+| `POST /api/serving/reset` | `admin` | Delete the saved selection, restore the `.env` default, and record `serving.profile_reset` (`payload_ref="profile:env-default"`). |
+
+The health probe is informational and only reads local metadata: Ollama
+`/api/tags`, or vLLM `/v1/models` with a short timeout. It never starts,
+stops, restarts, downloads, or administers a model server. A missing Ollama
+model or mismatched vLLM served context reports `ready: false` with a safe
+detail string.
+
+New workflow runs and SLM investigation jobs capture an immutable snapshot of
+the active profile when they start; in-flight runs keep using their captured
+adapter even if the active profile changes. Their LLMOps configuration records
+keep the original `serving_config_id` and `profile_sha256`. Paused workflow
+checkpoints resolve their original profile fingerprint from the allow-listed
+files on resume; if that profile is unavailable, resume fails closed with
+`409` instead of silently switching to the active profile. A saved runtime
+selection that disappears or becomes invalid after restart falls back to the
+`.env` default with source `env_fallback` and is reported on `/api/serving/active`.
+The app remains on SQLite and one API worker manages the local state.
+
+Normal local launch is:
+
+```sh
+.venv/bin/python -m apps.api --check
+.venv/bin/python -m apps.api
+```
 
 ## Offline smoke test
 
@@ -111,17 +163,23 @@ not beneficial (see [Phase 3.4 inference optimization](phase-3.4-inference-optim
 Keep concurrency and batching ablations as separate profiles and verify cooling
 before load.
 
-For this API process only, set the profile before starting the application.
+Select the profile in **Inference** (`/serving`) as an admin, or set the
+startup/reset default in root `.env`:
 
 ```sh
-export NOXALYT_SERVING_PROFILE=experiments/inference/profiles/mist-vllm-3072.json
+NOXALYT_SERVING_PROFILE=experiments/inference/profiles/mist-ollama-4096.json
 ```
 
 This connects the existing console job and enables the stateful workflow.
 The workflow route fills omitted model, prompt and serving IDs from the
-deployment and rejects conflicts. An explicitly injected workflow runner
-retains control. Unset the variable and restart to return to default behavior.
-Resume requires the original profile and prompt.
+active profile and rejects conflicts. In this profile-wired mode the stateful
+runner creates the deterministic `sandbox_noop` proposal in `proposed` status
+alongside the response finding; approval and execution remain separate
+analyst/admin actions. An explicitly injected workflow runner retains control.
+Use **Reset to .env default** in the console (or `POST /api/serving/reset`) to
+return to the configured startup profile. An explicitly unset
+`NOXALYT_SERVING_PROFILE` retains legacy behavior. Resume requires the original
+profile fingerprint and prompt.
 
 ## Evidence and validation
 

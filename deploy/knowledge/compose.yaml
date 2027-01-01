@@ -6,7 +6,7 @@ services:
     container_name: noxalyt-knowledge-neo4j
     restart: unless-stopped
     environment:
-      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/noxalyt-local-dev}
+      NEO4J_AUTH: neo4j/${NOXALYT_NEO4J_PASSWORD:-noxalyt-local-dev}
       NEO4J_server_memory_heap_initial__size: ${NOXALYT_NEO4J_HEAP_INITIAL:-256m}
       NEO4J_server_memory_heap_max__size: ${NOXALYT_NEO4J_HEAP_MAX:-512m}
       NEO4J_server_memory_pagecache_size: ${NOXALYT_NEO4J_PAGECACHE:-256m}

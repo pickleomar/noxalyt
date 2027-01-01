@@ -42,8 +42,8 @@ The Phase 1 response action is deliberately named `sandbox_noop` and only the
 
 `SqliteStateStore` uses the existing analyst case database path
 (`data/local/cases.sqlite3` by default) and adds versioned schema migration 1
-(later phases add migrations 2 and 3 for checkpoints/locks and controlled
-response hashes, claims, and idempotency):
+(later phases add migrations 2, 3, and 4 for checkpoints/locks, controlled
+response hashes/claims/idempotency, and LLMOps runs/config versions):
 
 - `schema_migrations`
 - `cases` — unchanged existing schema
