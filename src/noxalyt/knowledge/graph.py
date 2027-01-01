@@ -81,7 +81,7 @@ _TIMESTAMP_PATTERN = re.compile(
 MAX_PROPERTIES = 16
 MAX_PROPERTY_STRING = 512
 MAX_PROPERTY_ITEMS = 16
-SNAPSHOT_SCOPES = frozenset({"observed", "reference"})
+MAX_OBSERVED_SOURCE_REFS = 2048
 _CODE_PATTERNS = (
     ("Technique", re.compile(r"\bT\d{4}(?:\.\d{3})?\b")),
     ("Weakness", re.compile(r"\bCWE-\d+\b", re.IGNORECASE)),
@@ -160,7 +160,6 @@ def _safe_timestamp(value: str | None, name: str) -> tuple[str | None, datetime 
     match = _TIMESTAMP_PATTERN.fullmatch(value.strip())
     if match is None:
         raise KnowledgeGraphError(f"{name} must be an ISO timestamp with a UTC offset")
-    text = value.strip()
     offset = "+00:00" if match["offset"] == "Z" else match["offset"]
     try:
         second = datetime.fromisoformat(match["seconds"] + offset)
@@ -555,7 +554,9 @@ def _normalize_observed(
         if first_dt is not None and last_dt is not None and first_dt > last_dt:
             raise KnowledgeGraphError("entity first_seen must not be after last_seen")
         properties = _safe_properties(entity.properties)
-        source_refs = _safe_text_tuple(entity.source_refs, "source_refs")
+        source_refs = _safe_text_tuple(
+            entity.source_refs, "source_refs", max_items=MAX_OBSERVED_SOURCE_REFS
+        )
         normalized_entities.append({
             "entity_key": key,
             "entity_type": kind,
@@ -586,7 +587,9 @@ def _normalize_observed(
         if source_key not in keys or target_key not in keys:
             raise KnowledgeGraphError("observed relationship endpoints must be in the entity batch")
         evidence_ids = _safe_evidence_ids(relationship.evidence_ids)
-        source_refs = _safe_text_tuple(relationship.source_refs, "source_refs")
+        source_refs = _safe_text_tuple(
+            relationship.source_refs, "source_refs", max_items=MAX_OBSERVED_SOURCE_REFS
+        )
         observed_at, observed_dt = _safe_timestamp(relationship.observed_at, "relationship observed_at")
         first_seen, first_dt = _safe_timestamp(relationship.first_seen, "relationship first_seen")
         last_seen, last_dt = _safe_timestamp(relationship.last_seen, "relationship last_seen")

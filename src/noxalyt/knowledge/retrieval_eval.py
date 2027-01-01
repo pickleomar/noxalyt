@@ -25,7 +25,6 @@ from noxalyt.knowledge.ingest import ingest_directory
 from noxalyt.knowledge.vector_index import (
     DEFAULT_INDEX_PATH,
     DEFAULT_INDEX_VERSION,
-    VectorIndex,
     build_vector_index,
 )
 from noxalyt.paths import LOCAL_DATA, ROOT

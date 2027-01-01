@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "lab": "enpcs",
+  "scope": "fresh-enpcs-blackbox-replay",
+  "runs": [
+    {
+      "run": "enpcs-20270101T194119Z-blackbox",
+      "adapter": "enpcs",
+      "role": "attack",
+      "review_stage": "blackbox attack campaign",
+      "expected_coverage": {
+        "status": "partial",
+        "semantic_status": "evaluated",
+        "session_status": "insufficient_observed_telemetry",
+        "semantic_events": 74,
+        "http_status_events": 209,
+        "completed_reset_events": 0,
+        "incomplete_semantic_events": 0,
+        "incomplete_session_events": 0
+      },
+      "expected": [
+        {
+          "rule_id": "web-prototype-key-override",
+          "disposition": "alert",
+          "count": 4,
+          "stage": "prototype-overrides",
+          "reviewed_lines": "application.jsonl:132,134,136,138",
+          "rationale": "Four client configuration overrides with prototype-related keys were accepted. The rejected non-prototype override at line 140 does not match this rule."
+        },
+        {
+          "rule_id": "web-concurrent-purchase-overlap",
+          "disposition": "alert",
+          "count": 20,
+          "stage": "purchase-races",
+          "reviewed_lines": "application.jsonl:168-507",
+          "rationale": "Ten race pairs for each of two accounts, forty delayed successful purchases total, repeat the same pre-purchase balance within each pair. The two later single-item purchases consume the remaining balance without an overlapping peer, leaving twenty expected overlap alerts."
+        },
+        {
+          "rule_id": "web-sql-statement-burst",
+          "disposition": "alert",
+          "count": 2,
+          "stage": "sql-probes-and-outfile",
+          "reviewed_lines": "application.jsonl:538-613",
+          "rationale": "Fifteen lesson-path SQL-class statement records occur in one short episode: ten for the first account and five for the second. Each account crosses the three-statement threshold once, yielding two alerts."
+        },
+        {
+          "rule_id": "web-sql-outfile-write",
+          "disposition": "alert",
+          "count": 5,
+          "stage": "sql-outfile-write",
+          "reviewed_lines": "application.jsonl:569-570,575-576,581-582,606-607,612-613",
+          "rationale": "Five stored file write records correlate with successful lesson-path SQL statement records in the same request. One outfile alert per write is expected."
+        },
+        {
+          "rule_id": "web-token-algorithm-mismatch",
+          "disposition": "observation",
+          "count": 5,
+          "stage": "access-denial-fuzzing",
+          "reviewed_lines": "application.jsonl:78,81,84,87,90",
+          "rationale": "Five token rejections record an algorithm different from the verifier's expected algorithm. All were rejected, so these remain observations rather than accepted-token alerts."
+        },
+        {
+          "rule_id": "web-bad-request-burst",
+          "disposition": "alert",
+          "count": 1,
+          "stage": "bad-request-burst",
+          "reviewed_lines": "nginx.jsonl:44-73,81,83-85,182-183",
+          "rationale": "Thirty-six HTTP 400 responses occur within sixteen seconds, crossing the threshold of twenty in sixty seconds once."
+        },
+        {
+          "rule_id": "web-access-denial-burst",
+          "disposition": "alert",
+          "count": 1,
+          "stage": "access-denial-burst",
+          "reviewed_lines": "nginx.jsonl:7-8,22-43,86-91",
+          "rationale": "Thirty HTTP 401 responses occur within one second, crossing the threshold of five in sixty seconds once."
+        },
+        {
+          "rule_id": "web-server-error-burst",
+          "disposition": "alert",
+          "count": 1,
+          "stage": "validation-errors",
+          "reviewed_lines": "nginx.jsonl:185-188",
+          "rationale": "Four HTTP 500 responses occur together, crossing the three-in-five-minutes threshold once."
+        }
+      ]
+    },
+    {
+      "run": "enpcs-20270101T191401Z-benign",
+      "adapter": "enpcs",
+      "role": "benign",
+      "review_stage": "benign application control",
+      "expected_coverage": {
+        "status": "partial",
+        "semantic_status": "evaluated",
+        "session_status": "insufficient_observed_telemetry",
+        "semantic_events": 2,
+        "http_status_events": 17,
+        "completed_reset_events": 0,
+        "incomplete_semantic_events": 0,
+        "incomplete_session_events": 0
+      },
+      "expected": [],
+      "rationale": "Ordinary home, registration, sign-in, store purchase, inventory feed, validation, and lesson-access controls complete without semantic alert conditions. The capture retains two 400 and two 401 responses, well below burst thresholds. Zero alerts and zero observations are expected, and session coverage remains partial because the ENPCS overlay has no client-session telemetry."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+report,model,cases,all_fit,max_prompt_tokens,max_required_context,context,output_tokens,over_budget,headroom_tokens,sha256
+enpcs-benchmark-04-4096-097.json,MiST-8B-GGUF,11,True,2754,3266,4096,512,0,830,af2304c911834a9993684370c843ddec92e61ca3cf6ccf5c340fb87ff9816af9
+enpcs-benchmark-04-4096.json,MiST-8B-GGUF,11,True,2754,3266,4096,512,0,830,c03ec4d4106732217faf7e16541d9eb257fd40f3bbd2206dc583d9f77722cbc8
+enpcs-benchmark-04-base-4096.json,Qwen3-8B-Base,11,True,2754,3266,4096,512,0,830,5c183ffae3491a5fd86ba66c4023fc0ed8631a41be84e4468864a589f3e8d79d
+enpcs-benchmark-04.json,MiST-8B-GGUF,11,False,2754,3266,3072,512,1,-194,f338f53b64b40ab2666f26fa40815115ec3b505ecfb4762438a52f1e44c32516
+enpcs-v2-base-4096.json,Qwen3-8B-Base,11,True,2992,3504,4096,512,0,592,d9a42aa1771739e35ca3e61203867143b0cae1eceecfde5579062444edb16e42
+market-benchmark-02-4096-097.json,MiST-8B-GGUF,45,True,3172,3684,4096,512,0,412,9056e7984918ac5ebd39b064b373398f7f51f5436394118e12cb78d35991a3d3
+market-benchmark-02-4096.json,MiST-8B-GGUF,45,True,3172,3684,4096,512,0,412,51b727c5b9c4079097b4b321896f22ff1514c27ed7c8243840f1d83f62ceaa07
+market-benchmark-02.json,MiST-8B-GGUF,45,False,3172,3684,3072,512,3,-612,b87f124f9d76302a90fdb607ace588ea18f386f368eab6f14951b470196f696c
+market-v2-base-4096.json,Qwen3-8B-Base,45,True,3182,3694,4096,512,0,402,9248be22cac30bc4d2d4d795b1a0a1547c7c4cf941fad4db024abcf3e767504a

@@ -1,6 +1,5 @@
 """Embedding adapter and local SQLite/NumPy vector-index tests."""
 
-import json
 import math
 import os
 from pathlib import Path

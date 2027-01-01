@@ -243,7 +243,7 @@ on fixture events, stable graph snapshot fallback, viewer auth, API validation,
 table fallback, and Graph Intelligence relationship deep links against the
 local sample observed capture.
 
-Local full-suite results: core suite 203 tests OK (`skipped=2`), API suite 45
+Local full-suite results: core suite 211 tests OK (`skipped=2`), API suite 45
 tests OK, focused graph explorer + intelligence + knowledge API suite 22 tests
 OK; focused state/catalog/serving/config suite 19 tests OK.
 

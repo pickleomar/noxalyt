@@ -11,7 +11,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from noxalyt.serving import (
     MODEL_CONFIGS,
-    PROMPT_CONFIGS,
     PROMPT_TEMPLATE_SHA256,
     SERVING_CONFIGS,
     SERVING_REGISTRY_VERSION,

@@ -14,7 +14,6 @@ from noxalyt.knowledge import (
     InMemoryKnowledgeGraph,
     ObservedEntity,
     ObservedRelationship,
-    VectorIndex,
     build_vector_index,
     ingest_directory,
     sha256_text,

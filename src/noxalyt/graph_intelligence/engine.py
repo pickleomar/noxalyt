@@ -34,7 +34,6 @@ CROSS_BOUNDARY_TYPES = frozenset({"Account", "User", "IP", "Process"})
 SECURITY_SCOPES = frozenset({"observed", "reference", "all"})
 RULE_CATEGORIES = frozenset({"structural", "security"})
 MAX_FINDING_LIMIT = 500
-MAX_WINDOW_HOURS_DEFAULT = 24
 
 
 class GraphIntelligenceError(RuntimeError):

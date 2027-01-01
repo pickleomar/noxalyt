@@ -13,7 +13,6 @@ from noxalyt.response.policy import (
     PolicyApprovalGate,
     ProposalValidationError,
     ResponsePolicy,
-    VALID_DECISIONS,
     proposal_sha256,
 )
 
@@ -110,5 +109,4 @@ __all__ = [
     "FakeApprovalGate",
     "FakeSandboxExecutor",
     "PolicyApprovalGate",
-    "VALID_DECISIONS",
 ]

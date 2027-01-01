@@ -1,0 +1,5 @@
+run,model,total,yes,partial,no,supported_rate,unsupported_rate,review_sha256
+slm-web-corpus/benchmark-02,MiST-8B,102,91,6,5,0.8921568627450981,0.049019607843137254,a086398272dacf1621a1f8186e3a306a830534f889c024edf85d217e38fd1581
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,117,105,12,0,0.8974358974358975,0.0,a086398272dacf1621a1f8186e3a306a830534f889c024edf85d217e38fd1581
+slm-web-enpcs-replay/benchmark-04,MiST-8B,33,29,4,0,0.8787878787878788,0.0,b3467df045cbce0fb5daf02a48f90db6f5771c4412425f94d1ed17530edcf02e
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,32,30,1,1,0.9375,0.03125,b3467df045cbce0fb5daf02a48f90db6f5771c4412425f94d1ed17530edcf02e

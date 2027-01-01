@@ -66,6 +66,3 @@ class VersionedServingAdapter:
             metrics["uncited_kinds"] = len({e["kind"] for e in packet["events"]} -
                                            {c["kind"] for c in claims})
         return enriched
-
-
-ServingAdapter = VersionedServingAdapter

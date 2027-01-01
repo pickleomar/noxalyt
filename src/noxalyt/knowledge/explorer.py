@@ -20,7 +20,6 @@ from noxalyt.knowledge.graph import (
     GraphSnapshot,
 )
 
-MAX_SNAPSHOT_SCOPE = "all"
 MAX_SEARCH_LIMIT = 200
 MAX_RELATIONSHIPS_LIMIT = 500
 MAX_EXPAND_DEPTH = 3

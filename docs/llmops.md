@@ -196,7 +196,7 @@ records and API responses. Headless browser checks exercised run list/detail,
 configuration version inspection, global audit events, and case workflow →
 approval → execution → audit flow against an isolated SQLite test fixture.
 
-Latest full local runs: core suite 203 tests OK (`skipped=2`), API suite 45
+Latest full local runs: core suite 211 tests OK (`skipped=2`), API suite 45
 tests OK; LLMOps slice suites 7 + 4 tests OK. Focused operational-readiness
 suites (state settings, catalog, serving, config) add 19 tests OK; profile
 switch/reset audit payloads contain metadata and fingerprints only.

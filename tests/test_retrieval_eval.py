@@ -8,7 +8,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from noxalyt.contracts import RetrievalRequest
 from noxalyt.knowledge import (
     InMemoryKnowledgeGraph,
     build_vector_index,

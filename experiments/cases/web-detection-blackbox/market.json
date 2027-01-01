@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "lab": "market",
+  "scope": "fresh-market-blackbox-replay",
+  "runs": [
+    {
+      "run": "20270101T194027Z-ClIP77",
+      "adapter": "market",
+      "role": "attack",
+      "review_stage": "blackbox attack campaign",
+      "expected_coverage": {
+        "status": "evaluated",
+        "semantic_status": "evaluated",
+        "session_status": "evaluated",
+        "semantic_events": 105,
+        "http_status_events": 264,
+        "completed_reset_events": 8,
+        "incomplete_semantic_events": 0,
+        "incomplete_session_events": 2
+      },
+      "expected": [
+        {
+          "rule_id": "web-session-fixation",
+          "disposition": "alert",
+          "count": 2,
+          "stage": "session-fixation",
+          "reviewed_lines": "application.jsonl:35-38,40-43",
+          "rationale": "Two sessions created with a pre-supplied query identifier are followed by sign-in without rotation and changed clients while accessing the support area. One alert per authenticated session is expected."
+        },
+        {
+          "rule_id": "web-cross-owner-object-access",
+          "disposition": "alert",
+          "count": 18,
+          "stage": "idor",
+          "reviewed_lines": "application.jsonl:47-52,55-58,60-61,63-68",
+          "rationale": "Eighteen successful object reads report that the actor is not the recorded owner. Owned reads in the same stage are not expected to alert."
+        },
+        {
+          "rule_id": "web-token-algorithm-mismatch",
+          "disposition": "alert",
+          "count": 4,
+          "stage": "jwt-confusion",
+          "reviewed_lines": "application.jsonl:70,72,74,76",
+          "rationale": "Four accepted tokens record an algorithm different from the verifier's expected algorithm. Earlier malformed rejections do not establish an accepted mismatch."
+        },
+        {
+          "rule_id": "web-internal-target-fetch",
+          "disposition": "alert",
+          "count": 6,
+          "stage": "ssrf",
+          "reviewed_lines": "application.jsonl:78-82,84",
+          "rationale": "Six server-side fetches completed against non-public target scopes. The internal resource view is separate supporting evidence."
+        },
+        {
+          "rule_id": "web-internal-target-fetch",
+          "disposition": "observation",
+          "count": 3,
+          "stage": "ssrf",
+          "reviewed_lines": "application.jsonl:85,87,88",
+          "rationale": "Three server-side fetch attempts targeted non-public scopes but did not complete a successful fetch; these lower-confidence cases remain observations."
+        },
+        {
+          "rule_id": "web-path-traversal-read",
+          "disposition": "alert",
+          "count": 6,
+          "stage": "path-traversal",
+          "reviewed_lines": "application.jsonl:90-95",
+          "rationale": "Six file accesses resolved outside the contained path scope and recorded a successful read. The contained read before them is a normal control."
+        },
+        {
+          "rule_id": "web-path-traversal-read",
+          "disposition": "observation",
+          "count": 2,
+          "stage": "path-traversal",
+          "reviewed_lines": "application.jsonl:96-97",
+          "rationale": "Two escaped file accesses ended not found and did not read a file; these remain observations."
+        },
+        {
+          "rule_id": "web-unsafe-state-change",
+          "disposition": "alert",
+          "count": 3,
+          "stage": "csrf-grant",
+          "reviewed_lines": "application.jsonl:125-127",
+          "rationale": "Three privileged permission grants record a state change accepted without a CSRF token on GET or HEAD."
+        },
+        {
+          "rule_id": "web-stored-script-exfiltration",
+          "disposition": "alert",
+          "count": 2,
+          "stage": "stored-xss",
+          "reviewed_lines": "application.jsonl:128-132,135-140",
+          "rationale": "Two queued moderation reports are followed by privileged reviewer activity and two browser-data receipts. One alert per receipt is expected."
+        },
+        {
+          "rule_id": "web-stored-script-exfiltration",
+          "disposition": "observation",
+          "count": 3,
+          "stage": "stored-xss",
+          "reviewed_lines": "application.jsonl:128,130,132",
+          "rationale": "Three content submissions contain script markup and were stored. Alone they remain observations until the report and receipt chain completes."
+        },
+        {
+          "rule_id": "web-search-latency-burst",
+          "disposition": "alert",
+          "count": 4,
+          "stage": "time-blind",
+          "reviewed_lines": "application.jsonl:103-124",
+          "rationale": "Twenty successful searches around 250 ms are grouped into four account bursts of five, after two fast controls and five zero-row error searches. One alert per account burst is expected."
+        },
+        {
+          "rule_id": "web-password-reset-client-change",
+          "disposition": "alert",
+          "count": 6,
+          "stage": "reset-token",
+          "reviewed_lines": "application.jsonl:142-175",
+          "rationale": "Eight completed resets span two accounts. Consecutive completions alternate client fingerprints: four change pairs on the first account and two on the second, for six expected alerts."
+        },
+        {
+          "rule_id": "web-password-reset-burst",
+          "disposition": "alert",
+          "count": 2,
+          "stage": "reset-token",
+          "reviewed_lines": "application.jsonl:142-175",
+          "rationale": "The first account has five completed resets and the second has three within one short episode, exceeding the three-reset threshold for each account exactly once."
+        },
+        {
+          "rule_id": "web-authenticated-session-client-change",
+          "disposition": "observation",
+          "count": 2,
+          "stage": "session-fixation",
+          "reviewed_lines": "application.jsonl:35-38,40-43",
+          "rationale": "Each of the two unrotated sign-ins is followed by a client change on an authenticated session. The single-change session score remains below the alert threshold, yielding two observations."
+        },
+        {
+          "rule_id": "web-bad-request-burst",
+          "disposition": "alert",
+          "count": 1,
+          "stage": "header-manipulation",
+          "reviewed_lines": "nginx.jsonl:50-77",
+          "rationale": "Twenty-eight HTTP 400 responses occur within one second, crossing the threshold of twenty in sixty seconds once."
+        },
+        {
+          "rule_id": "web-access-denial-burst",
+          "disposition": "alert",
+          "count": 1,
+          "stage": "access-control-fuzzing",
+          "reviewed_lines": "nginx.jsonl:8,36-47,78-87,152",
+          "rationale": "Twenty-four HTTP 401 or 403 responses occur in one short two-second episode, crossing the threshold of five in sixty seconds once."
+        },
+        {
+          "rule_id": "web-server-error-burst",
+          "disposition": "alert",
+          "count": 1,
+          "stage": "search-errors",
+          "reviewed_lines": "nginx.jsonl:160-162,172-176",
+          "rationale": "Eight HTTP 5xx responses occur within two seconds, crossing the three-in-five-minutes threshold once without a quiet window to re-arm."
+        }
+      ]
+    },
+    {
+      "run": "20270101T203525Z-hBcMo4",
+      "adapter": "market",
+      "role": "benign",
+      "review_stage": "benign storefront and support control",
+      "expected_coverage": {
+        "status": "partial",
+        "semantic_status": "evaluated",
+        "session_status": "insufficient_observed_telemetry",
+        "semantic_events": 7,
+        "http_status_events": 20,
+        "completed_reset_events": 0,
+        "incomplete_semantic_events": 0,
+        "incomplete_session_events": 0
+      },
+      "expected": [],
+      "rationale": "Sixteen ordinary public, storefront, owner-scoped order, fast search, challenge, and support-note requests completed with expected 200 responses and no client, reset, or state-change anomalies. Zero alerts and zero observations are expected; partial session coverage reflects the absence of a client-change event in this benign capture."
+    }
+  ]
+}

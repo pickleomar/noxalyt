@@ -350,6 +350,60 @@ class GraphExplorerTests(unittest.TestCase):
             entities[0].key,
         )
 
+    def test_projection_orders_variable_width_timestamps_chronologically(self):
+        events = [
+            {
+                "event_id": "evt-late",
+                "timestamp": "2027-01-01T20:35:36.291319Z",
+                "service": "web-nginx",
+                "host": "web-nginx",
+                "source_ip": "10.0.0.9",
+                "event_type": "http_access",
+                "raw_ref": {"path": "data/local/web/raw/nginx.jsonl", "line": 2},
+            },
+            {
+                "event_id": "evt-early",
+                "timestamp": "2027-01-01T20:35:36Z",
+                "service": "web-nginx",
+                "host": "web-nginx",
+                "source_ip": "10.0.0.9",
+                "event_type": "http_access",
+                "raw_ref": {"path": "data/local/web/raw/nginx.jsonl", "line": 1},
+            },
+        ]
+        entities, relationships = project_events("case:timestamps", events)
+        ip = next(entity for entity in entities if entity.key == "ip:10.0.0.9")
+        self.assertEqual(ip.first_seen, "2027-01-01T20:35:36Z")
+        self.assertEqual(ip.last_seen, "2027-01-01T20:35:36.291319Z")
+        graph = InMemoryKnowledgeGraph()
+        self.assertEqual(
+            graph.ingest_observed("case:timestamps", entities, relationships),
+            {"entities": len(entities), "relationships": len(relationships)},
+        )
+
+    def test_projection_accepts_large_evidence_backed_provenance_sets(self):
+        events = [
+            {
+                "event_id": f"evt-bulk-{index}",
+                "timestamp": f"2027-01-01T10:00:{index % 60:02d}Z",
+                "service": "web-app",
+                "host": "web-app",
+                "source_ip": "10.0.0.9",
+                "username": "bulk-user",
+                "event_type": "login_success",
+                "outcome": "success",
+                "raw_ref": {"path": "data/local/web/raw/application.jsonl", "line": index + 1},
+            }
+            for index in range(100)
+        ]
+        entities, relationships = project_events("case:bulk", events)
+        host = next(entity for entity in entities if entity.key == "host:web-app")
+        self.assertEqual(len(host.source_refs), 100)
+        graph = InMemoryKnowledgeGraph()
+        summary = graph.ingest_observed("case:bulk", entities, relationships)
+        self.assertEqual(summary["entities"], len(entities))
+        self.assertEqual(summary["relationships"], len(relationships))
+
     def test_projection_real_normalized_sample_without_raw_values(self):
         entities, relationships = project_jsonl_files(
             "case:sample", [ROOT / "data/samples/ssh/normalized/ssh-events.jsonl"]

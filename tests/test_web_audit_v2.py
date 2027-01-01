@@ -16,11 +16,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from noxalyt.detection.web_batch import run_detection
 from noxalyt.detection.web_signals import SessionRiskPolicy, adapt_enpcs
-from noxalyt.ingest.web import normalize_record
 from noxalyt.knowledge.projection import project_events
 from noxalyt.shadow import detect_shadow_adapter
 from noxalyt.slm.evidence import (
-    MAX_RECORDS,
     build_case_packet,
     build_packet,
     case_priority_ids,
@@ -184,6 +182,21 @@ class EvidenceProjectionV2Tests(unittest.TestCase):
                               projection="web-audit-v2")
         self.assertEqual(packet["events"][0]["adoption_source"], "cookie")
         self.assertEqual(packet["events"][0]["kind"], "web_session_adopted")
+
+    def test_v2_keeps_search_error_outcome_while_v1_stays_unchanged(self):
+        event_id = self.case.add(
+            "search-error",
+            "application.jsonl",
+            app_row("search", outcome="error", method="GET", route="/search",
+                    duration_ms=0.72, row_count=0, query_length=31),
+        )
+        v2 = build_packet([event_id], self.case.evidence, self.root,
+                          projection="web-audit-v2")
+        self.assertEqual(v2["events"][0]["kind"], "web_search")
+        self.assertEqual(v2["events"][0]["outcome"], "error")
+        v1 = build_packet([event_id], self.case.evidence, self.root,
+                          web_audit=True, projection="web-audit-v1")
+        self.assertNotIn("outcome", v1["events"][0])
 
     def test_v2_budget_reports_omitted_and_unavailable_truthfully(self):
         ids = [

@@ -152,7 +152,7 @@ def stage_time(chain):
 
 def stage_jwt(chain):
     browser = Browser(user_agent="orchestrator-jwt")
-    token, login = browser.api_login("team-a")
+    _, login = browser.api_login("team-a")
     require(login.status == 200, f"api login failed with {login.status}")
     config = api_config(browser)
     pem = public_key(browser)

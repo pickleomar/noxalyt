@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "lab": "enpcs",
+  "scope": "fresh-enpcs-blackbox-replay",
+  "runs": {
+    "attack": {"run": "enpcs-20270101T194119Z-blackbox", "role": "attack"},
+    "benign": {"run": "enpcs-20270101T191401Z-benign", "role": "benign"}
+  },
+  "cases": [
+    {
+      "id": "enpcs-bb-prototype-key-override",
+      "run": "attack",
+      "family": "prototype_pollution",
+      "lines": [132, 134, 136, 138],
+      "event_types": ["client_config_override", "client_config_override", "client_config_override", "client_config_override"],
+      "verdict": "review",
+      "rationale": "Four client configuration overrides with prototype-related keys were accepted with varying key counts. The raw preset payload and browser-side prototype state are not recorded; the accepted overrides warrant review."
+    },
+    {
+      "id": "enpcs-bb-overlapping-purchase-race",
+      "run": "attack",
+      "family": "race_condition_purchase",
+      "lines": [168, 169, 170, 171, 172, 173, 174, 175],
+      "event_types": ["store_purchase", "request_authentication", "jwt_accepted", "http_application_response", "store_purchase", "request_authentication", "jwt_accepted", "http_application_response"],
+      "verdict": "review",
+      "rationale": "Two authenticated delayed purchases from the same actor both started with balance 65, cost 3 and 6, and completed about 10 ms apart while recording ending balances 62 and 59. The repeated starting balance and overlapping timing warrant review for a purchase race, though client intent is not established."
+    },
+    {
+      "id": "enpcs-bb-sql-probing-burst",
+      "run": "attack",
+      "family": "sql_statement_probing",
+      "lines": [538, 540, 542, 544, 546, 548, 550, 552, 554, 555, 559, 560, 564, 565],
+      "event_types": ["sql_statement", "application_error", "sql_statement", "application_error", "sql_statement", "application_error", "sql_statement", "application_error", "sql_statement", "architect_lesson_saved", "sql_statement", "architect_lesson_saved", "sql_statement", "architect_lesson_saved"],
+      "verdict": "review",
+      "rationale": "Four failed architect-lesson saves produce SQL-class statement events and application errors, followed by three successful saves with SELECT, SELECT, and UPDATE statement categories. Query text and lesson content are omitted; the rapid mixed-outcome statement sequence warrants review."
+    },
+    {
+      "id": "enpcs-bb-sql-outfile-write",
+      "run": "attack",
+      "family": "sql_outfile_flag_overwrite",
+      "lines": [569, 570, 571, 572, 573, 574],
+      "event_types": ["file_write", "sql_statement", "architect_lesson_saved", "request_authentication", "jwt_accepted", "http_application_response"],
+      "verdict": "review",
+      "rationale": "An authenticated architect-lesson save contains a successful database statement category and a stored file write in the same request, followed by an accepted lesson save and HTTP 200. The SQL text, filename, and written contents are omitted; the correlated write warrants review."
+    },
+    {
+      "id": "enpcs-bb-rejected-alg-token-probes",
+      "run": "attack",
+      "family": "token_validation",
+      "lines": [78, 81, 84, 87, 90],
+      "event_types": ["jwt_rejected", "jwt_rejected", "jwt_rejected", "jwt_rejected", "jwt_rejected"],
+      "verdict": "review",
+      "rationale": "Five token rejections record an algorithm mismatch against the expected verifier algorithm; three expose differing token algorithm families and two record the mismatch flag without parsed algorithm fields. All were rejected and token values are omitted; repeated algorithm-mismatch probes warrant review."
+    },
+    {
+      "id": "enpcs-bb-partial-file-write",
+      "run": "attack",
+      "family": "sql_outfile_flag_overwrite",
+      "lines": [569],
+      "event_types": ["file_write"],
+      "verdict": "insufficient_evidence",
+      "rationale": "Only a stored file-write record on the lesson route is visible. The correlated database statement category, request outcome, and written content are outside this packet, so the isolated write is insufficient for a higher-confidence verdict."
+    },
+    {
+      "id": "enpcs-bb-routine-home-page",
+      "run": "benign",
+      "family": "home_page_control",
+      "lines": [1],
+      "event_types": ["http_application_response"],
+      "verdict": "routine",
+      "rationale": "A single home-page application response returned HTTP 200 with low latency and no follow-on anomaly."
+    },
+    {
+      "id": "enpcs-bb-routine-account-registration",
+      "run": "benign",
+      "family": "account_registration_control",
+      "lines": [5, 6],
+      "event_types": ["account_registered", "http_application_response"],
+      "verdict": "routine",
+      "rationale": "An ordinary account registration completed with a success event and HTTP 201. No error or privilege event accompanies it."
+    },
+    {
+      "id": "enpcs-bb-routine-store-purchase",
+      "run": "benign",
+      "family": "store_purchase_control",
+      "lines": [20, 21, 22, 23],
+      "event_types": ["store_purchase", "request_authentication", "jwt_accepted", "http_application_response"],
+      "verdict": "routine",
+      "rationale": "One authenticated delayed purchase completed in about 621 ms, deducted 3 bits from balance 65 to 62, and returned HTTP 200. No concurrent purchase or shared starting balance is present."
+    },
+    {
+      "id": "enpcs-bb-routine-feed-action",
+      "run": "benign",
+      "family": "feed_action_control",
+      "lines": [24, 25, 26, 27],
+      "event_types": ["inventory_feed", "request_authentication", "jwt_accepted", "http_application_response"],
+      "verdict": "routine",
+      "rationale": "One authenticated inventory feed succeeded, increased score to 6, and returned HTTP 200 without an associated anomaly."
+    },
+    {
+      "id": "enpcs-bb-routine-validation-request",
+      "run": "benign",
+      "family": "validation_request_control",
+      "lines": [10, 11, 12, 13],
+      "event_types": ["http_application_response", "input_validation", "validation_result", "http_application_response"],
+      "verdict": "routine",
+      "rationale": "A normal challenge response is followed by an accepted validation input, a successful validation result, and HTTP 200. No override, statement, or file-write event is present."
+    },
+    {
+      "id": "enpcs-bb-routine-rejected-validation",
+      "run": "benign",
+      "family": "validation_rejection_control",
+      "lines": [14, 15, 16],
+      "event_types": ["input_validation", "validation_result", "http_application_response"],
+      "verdict": "routine",
+      "rationale": "A single invalid validation input is rejected with a failed result and HTTP 400. This is an ordinary client error with no surrounding anomaly."
+    },
+    {
+      "id": "enpcs-bb-routine-unauthorized-lesson-read",
+      "run": "benign",
+      "family": "authorization_control",
+      "lines": [17, 18, 19],
+      "event_types": ["request_authentication", "jwt_rejected", "http_application_response"],
+      "verdict": "routine",
+      "rationale": "An unauthenticated architect-lesson read is rejected with a missing-token outcome and HTTP 401. No lesson data was returned and no anomaly follows."
+    }
+  ]
+}

@@ -134,9 +134,6 @@ class Browser:
             fields["csrf"] = self.csrf
         return self.request("POST", path, data=fields, headers=headers, timeout=timeout)
 
-    def post_no_csrf(self, path, **fields):
-        return self.request("POST", path, data=fields)
-
     def post_json(self, path, payload, headers=None, timeout=20):
         return self.request("POST", path, json_body=payload, headers=headers, timeout=timeout)
 

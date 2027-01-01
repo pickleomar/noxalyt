@@ -18,7 +18,6 @@ def check_outputs(captures, outputs):
         raise ValueError("outputs must not overwrite raw captures")
 
 
-
 @contextmanager
 def atomic_binary_writer(path):
     """Publish a complete file at a stable path."""

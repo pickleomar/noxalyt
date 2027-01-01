@@ -2,6 +2,48 @@ import { useEffect, useRef } from 'react';
 import cytoscape from 'cytoscape';
 import { edgeColor, nodeColor, type GraphEdge, type GraphNode } from '../graph';
 
+function fitGraph(graph: cytoscape.Core) {
+  if (!graph.nodes().length) return;
+  graph.fit(graph.nodes(), 44);
+  if (graph.zoom() > 1.15) {
+    graph.zoom(1.15);
+    graph.center(graph.nodes());
+  }
+}
+
+function arrangeGraph(graph: cytoscape.Core) {
+  const nodes = graph.nodes();
+  // Count distinct neighbors, since several relationships can share endpoints.
+  const hub = nodes.length > 2 && nodes.toArray().find(node => node.neighborhood('node').length === nodes.length - 1);
+  if (hub) {
+    const leaves = nodes.difference(hub).sort((a, b) =>
+      a.data('type').localeCompare(b.data('type')) || a.id().localeCompare(b.id()));
+    const aspect = Math.min(1.85, Math.max(1, graph.width() / graph.height()));
+    const radius = Math.max(145, 235 / aspect, leaves.length * 21);
+    hub.position({ x: 0, y: 0 });
+    leaves.forEach((node, i) => {
+      const angle = (2 * Math.PI * (i + 0.5)) / leaves.length;
+      const y = radius * Math.cos(angle);
+      node.position({ x: radius * aspect * Math.sin(angle), y });
+      if (y < -1) node.addClass('label-above');
+    });
+  } else {
+    graph.layout({
+      name: nodes.length <= 8 ? 'circle' : 'cose',
+      radius: Math.max(130, nodes.length * 29),
+      nodeDimensionsIncludeLabels: true,
+      animate: false,
+      fit: false,
+      randomize: true,
+      nodeRepulsion: 16000,
+      idealEdgeLength: 160,
+      gravity: 8,
+      numIter: 600,
+    } as cytoscape.LayoutOptions).run();
+  }
+  fitGraph(graph);
+}
+
 export function GraphCanvas({
   nodes,
   edges,
@@ -32,7 +74,7 @@ export function GraphCanvas({
       const instance = cytoscape({
         container: container.current,
         elements: [],
-        minZoom: 0.2,
+        minZoom: 0.04,
         maxZoom: 3,
 
         style: [
@@ -46,18 +88,22 @@ export function GraphCanvas({
               height: 30,
               label: 'data(label)',
               color: '#e7edf5',
-              'font-size': 12,
+              'font-size': 13,
               'min-zoomed-font-size': 8,
               'font-family': getComputedStyle(document.documentElement).fontFamily,
               'text-valign': 'bottom',
               'text-halign': 'center',
               'text-margin-y': 5,
-              'text-wrap': 'wrap',
-              'text-max-width': 120,
+              'text-wrap': 'ellipsis',
+              'text-max-width': 154,
               'text-background-color': '#101519',
               'text-background-opacity': 0.78,
               'text-background-padding': '2px',
             },
+          },
+          {
+            selector: 'node.label-above',
+            style: { 'text-valign': 'top', 'text-margin-y': -5 },
           },
           {
             selector: 'node[scope = "reference"], node[scope = "document"]',
@@ -76,16 +122,23 @@ export function GraphCanvas({
               'target-arrow-shape': 'triangle',
               'arrow-scale': 0.75,
               'curve-style': 'bezier',
-              'control-point-step-size': 64,
+              'control-point-step-size': 46,
+              opacity: 0.78,
+            },
+          },
+          {
+            selector: 'edge.hovered, edge.selected',
+            style: {
+              'z-index': 10,
+              'text-events': 'yes',
               label: 'data(label)',
               color: '#a7b5c8',
-              'font-size': 11,
-              'min-zoomed-font-size': 9,
-              'text-rotation': 'autorotate',
+              'font-size': 12,
+              'text-rotation': 'none',
               'text-background-color': '#101519',
-              'text-background-opacity': 0.72,
-              'text-background-padding': '1px',
-              opacity: 0.92,
+              'text-background-opacity': 1,
+              'text-background-padding': '4px',
+              opacity: 1,
             },
           },
           {
@@ -103,6 +156,8 @@ export function GraphCanvas({
           },
         ] as unknown as cytoscape.StylesheetJson,
       });
+      instance.on('mouseover', 'edge', event => event.target.addClass('hovered'));
+      instance.on('mouseout', 'edge', event => event.target.removeClass('hovered'));
       instance.on('tap', 'node', (event) => callbacks.current.onSelectNode(event.target.id()));
       instance.on('tap', 'edge', (event) => callbacks.current.onSelectEdge(event.target.id()));
       instance.on('tap', (event) => {
@@ -117,7 +172,7 @@ export function GraphCanvas({
     const resize = new ResizeObserver(() => {
       if (!cy.current) return;
       cy.current.resize();
-      cy.current.fit(undefined, 30);
+      fitGraph(cy.current);
     });
     resize.observe(container.current);
     return () => {
@@ -160,23 +215,7 @@ export function GraphCanvas({
     ];
     instance.elements().remove();
     instance.add(elements);
-    if (elements.length) {
-      const layout = instance.layout({
-        name: nodes.length <= 8 ? 'circle' : 'cose',
-        radius: Math.max(155, nodes.length * 38),
-        animate: false,
-        fit: true,
-        padding: 34,
-        randomize: true,
-        nodeRepulsion: 6500,
-        idealEdgeLength: 120,
-        edgeElasticity: 90,
-        nestingFactor: 1.1,
-        gravity: 70,
-        numIter: 600,
-      } as unknown as cytoscape.LayoutOptions);
-      layout.run();
-    }
+    if (nodes.length) arrangeGraph(instance);
   }, [nodes, edges]);
 
   useEffect(() => {
@@ -205,7 +244,7 @@ export function GraphCanvas({
         <button title="Zoom out" aria-label="Zoom out" onClick={() => zoom(0.8)}>
           −
         </button>
-        <button onClick={() => cy.current?.fit(undefined, 34)}>Fit</button>
+        <button onClick={() => cy.current && fitGraph(cy.current)}>Fit</button>
         <button title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.25)}>
           +
         </button>

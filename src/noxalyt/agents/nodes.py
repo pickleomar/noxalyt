@@ -19,7 +19,7 @@ from noxalyt.knowledge.retrieval_plan import (
 )
 from noxalyt.serving import VersionedServingAdapter
 from noxalyt.slm.investigate import InvestigationError
-from noxalyt.tools.gateway import ReadOnlyToolGateway, ThreatIntelLookup, ToolCallResult
+from noxalyt.tools.gateway import ReadOnlyToolGateway, ToolCallResult
 
 
 @dataclass

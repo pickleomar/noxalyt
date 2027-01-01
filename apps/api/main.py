@@ -320,8 +320,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     def resolve_catalog_item(record_key, item_id, source_id):
         if source_id:
             data, source = catalog_bundle(source_id)
-            alerts, findings, evidence, observations = data
-            records = alerts if record_key == "alerts" else observations
+            records = data[0] if record_key == "alerts" else data[3]
             if item_id not in records:
                 raise HTTPException(404, f"{'Alert' if record_key == 'alerts' else 'Observation'} not found.")
             return records[item_id], data, source
@@ -439,7 +438,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     def observation_detail(item_id: str, source: str | None = Query(None, max_length=200),
                            _principal: Principal = Depends(viewer)):
         if catalog is not None:
-            observation, data, selected = resolve_catalog_item("observations", item_id, source)
+            observation, _, selected = resolve_catalog_item("observations", item_id, source)
             return {
                 "alert": augmented(observation, selected),
                 "investigation": None,
@@ -464,7 +463,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
                      _principal: Principal = Depends(viewer)):
         if catalog is not None:
             alert, data, selected = resolve_catalog_item("alerts", alert_id, source)
-            findings, evidence, observations = data[1], data[2], data[3]
+            findings = data[1]
             with closing(sqlite3.connect(database)) as db:
                 row = db.execute(
                     "SELECT case_id FROM cases WHERE source_id = ? AND alert_id = ?",
