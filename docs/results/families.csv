@@ -1,0 +1,379 @@
+run,model,family,correct,cases,valid_responses,answered,abstentions,failures,validation_failures,coverage,abstention_rate,failure_rate,validation_failure_rate,accuracy,accuracy_on_valid_responses,macro_f1_supported_labels,per_label_routine_support,per_label_routine_precision,per_label_routine_recall,per_label_routine_f1,per_label_review_support,per_label_review_precision,per_label_review_recall,per_label_review_f1,per_label_insufficient_evidence_support,per_label_insufficient_evidence_precision,per_label_insufficient_evidence_recall,per_label_insufficient_evidence_f1,confusion_routine_routine,confusion_routine_review,confusion_routine_insufficient_evidence,confusion_routine_failed,confusion_review_routine,confusion_review_review,confusion_review_insufficient_evidence,confusion_review_failed,confusion_insufficient_evidence_routine,confusion_insufficient_evidence_review,confusion_insufficient_evidence_insufficient_evidence,confusion_insufficient_evidence_failed
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,race_condition_purchase,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,sql_outfile_flag_overwrite,1,2,1,1,0,1,1,0.5,0.0,0.5,0.5,0.5,1.0,0.5,0,0,,,1,1.0,1.0,1.0,1,0,0.0,0.0,0,0,0,0,0,1,0,0,0,0,0,1
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,token_validation,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/enpcs/slm-mist-ollama-4096-01,MiST-8B,validation_request_control,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,authentication_control,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,broken_object_authorization,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,csrf,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,path_traversal,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,reset_token_abuse,0,2,1,1,0,1,1,0.5,0.0,0.5,0.5,0.0,0.0,0.0,0,0,,,1,0.0,0.0,0.0,1,0,0.0,0.0,0,0,0,0,0,0,0,1,0,1,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,search_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,session_fixation,1,2,2,2,0,0,0,1.0,0.0,0.0,0.0,0.5,0.5,0.3333333333333333,0,0,,,1,0.5,1.0,0.6666666666666666,1,0,0.0,0.0,0,0,0,0,0,1,0,0,0,1,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,ssrf,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,stored_xss,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,support_access_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,timing_based_sql_injection,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+benchmarks/market/slm-mist-ollama-4096-01,MiST-8B,token_validation,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-enpcs-4096-01,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,authentication_control,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,3,0,0.0,0.0,0,0.0,,,0,0,,,0,3,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,authorization_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,broken_object_authorization,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0,,,0,0.0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,0,3,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,reset_token_abuse,3,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.5,0.5,0.5,0,0.0,,,3,1.0,1.0,1.0,3,0,0.0,0.0,0,0,0,0,0,3,0,0,3,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,search_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,session_fixation,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,3,1.0,1.0,1.0,0,0,,,0,0,0,0,0,3,0,0,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,ssrf,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,stored_xss,3,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.5,0.5,0.3333333333333333,0,0,,,3,0.5,1.0,0.6666666666666666,3,0,0.0,0.0,0,0,0,0,0,3,0,0,0,3,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,timing_based_sql_injection,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/ollama-mist-market-4096-01,MiST-8B,token_validation,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,3,1.0,1.0,1.0,0,0,,,0,0,0,0,0,3,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,sql_outfile_flag_overwrite,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,sql_statement_probing,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-enpcs-v2-4096-01,Qwen3-8B Abliterated,validation_request_control,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,authentication_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,authorization_control,1,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.3333333333333333,0.3333333333333333,0.5,3,1.0,0.3333333333333333,0.5,0,0.0,,,0,0,,,1,2,0,0,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,broken_object_authorization,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0,,,0,0.0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,0,3,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,reset_token_abuse,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,search_control,2,3,2,2,0,1,1,0.6666666666666666,0.0,0.3333333333333333,0.3333333333333333,0.6666666666666666,1.0,0.8,3,1.0,0.6666666666666666,0.8,0,0,,,0,0,,,2,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,session_fixation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,ssrf,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,stored_xss,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,timing_based_sql_injection,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/ollama-qwen-modified-market-v2-4096-01,Qwen3-8B Abliterated,token_validation,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,3,1.0,1.0,1.0,0,0,,,0,0,0,0,0,3,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-batch2-enpcs-4096-01,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-cudagraph-flash-enpcs-4096-01,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,sql_outfile_flag_overwrite,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-4096-02,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,account_registration_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,authorization_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,feed_action_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,home_page_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,prototype_pollution,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,race_condition_purchase,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,sql_outfile_flag_overwrite,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,store_purchase_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,validation_rejection_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-01,MiST-8B,validation_request_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,account_registration_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,authorization_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,feed_action_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,home_page_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,prototype_pollution,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,race_condition_purchase,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,sql_outfile_flag_overwrite,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,sql_statement_probing,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,store_purchase_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,validation_rejection_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-enpcs-v2-4096-02,MiST-8B,validation_request_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,authentication_control,1,3,2,2,0,1,1,0.6666666666666666,0.0,0.3333333333333333,0.3333333333333333,0.3333333333333333,0.5,0.5,3,1.0,0.3333333333333333,0.5,0,0.0,,,0,0,,,1,1,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,authorization_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,broken_object_authorization,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0,,,0,0.0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,0,3,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,reset_token_abuse,3,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.5,0.5,0.5,0,0.0,,,3,1.0,1.0,1.0,3,0,0.0,0.0,0,0,0,0,0,3,0,0,3,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,search_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,session_fixation,2,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.6666666666666666,0.6666666666666666,0.8,0,0.0,,,3,1.0,0.6666666666666666,0.8,0,0,,,0,0,0,0,1,2,0,0,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,ssrf,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,stored_xss,2,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.3333333333333333,0.3333333333333333,0.3333333333333333,0,0.0,,,3,0.6666666666666666,0.6666666666666666,0.6666666666666666,3,0,0.0,0.0,0,0,0,0,1,2,0,0,2,1,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,timing_based_sql_injection,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/vllm-mist-market-4096-01,MiST-8B,token_validation,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,3,1.0,1.0,1.0,0,0,,,0,0,0,0,0,3,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-off-enpcs-4096-02,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-cudagraph-enpcs-4096-01,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,sql_outfile_flag_overwrite,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-mist-prefix-on-enpcs-4096-01,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,account_registration_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,authorization_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,feed_action_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,home_page_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,prototype_pollution,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,race_condition_purchase,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,sql_outfile_flag_overwrite,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,sql_statement_probing,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,store_purchase_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,validation_rejection_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-01,Qwen3-8B Base,validation_request_control,0,1,0,0,0,1,0,0.0,0.0,1.0,0.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,sql_outfile_flag_overwrite,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-4096-02,Qwen3-8B Base,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,sql_outfile_flag_overwrite,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,sql_statement_probing,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-enpcs-v2-4096-01,Qwen3-8B Base,validation_request_control,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,1,0,0.0,0.0,0,0,,,0,0,,,0,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,authentication_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,authorization_control,2,3,2,2,0,1,1,0.6666666666666666,0.0,0.3333333333333333,0.3333333333333333,0.6666666666666666,1.0,0.8,3,1.0,0.6666666666666666,0.8,0,0,,,0,0,,,2,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,broken_object_authorization,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,reset_token_abuse,0,6,4,4,0,2,2,0.6666666666666666,0.0,0.3333333333333333,0.3333333333333333,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,1,0,0,2,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,search_control,1,3,1,1,0,2,2,0.3333333333333333,0.0,0.6666666666666666,0.6666666666666666,0.3333333333333333,1.0,0.5,3,1.0,0.3333333333333333,0.5,0,0,,,0,0,,,1,0,0,2,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,session_fixation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,ssrf,0,6,5,5,0,1,1,0.8333333333333334,0.0,0.16666666666666666,0.16666666666666666,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,2,0,0,1,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,stored_xss,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,timing_based_sql_injection,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-4096-01,Qwen3-8B Base,token_validation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,authentication_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,authorization_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,broken_object_authorization,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,reset_token_abuse,1,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.16666666666666666,0.16666666666666666,0.25,0,0.0,,,3,1.0,0.3333333333333333,0.5,3,0,0.0,0.0,0,0,0,0,2,1,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,search_control,2,3,2,2,0,1,1,0.6666666666666666,0.0,0.3333333333333333,0.3333333333333333,0.6666666666666666,1.0,0.8,3,1.0,0.6666666666666666,0.8,0,0,,,0,0,,,2,0,0,1,0,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,session_fixation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,ssrf,0,6,5,5,0,1,1,0.8333333333333334,0.0,0.16666666666666666,0.16666666666666666,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,2,0,0,1,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,stored_xss,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,timing_based_sql_injection,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+phase-3.4/vllm-qwen3-base-market-v2-4096-01,Qwen3-8B Base,token_validation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,authentication_control,0,3,3,0,3,0,,0.0,1.0,0.0,,0.0,0.0,0.0,3,0,0.0,0.0,0,0,,,0,0.0,,,0,0,3,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,authorization_control,0,3,3,0,3,0,,0.0,1.0,0.0,,0.0,0.0,0.0,3,0,0.0,0.0,0,0,,,0,0.0,,,0,0,3,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,broken_object_authorization,0,3,1,0,1,2,,0.0,0.3333333333333333,0.6666666666666666,,0.0,0.0,0.0,0,0,,,3,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,2,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,csrf,2,3,2,0,2,1,,0.0,0.6666666666666666,0.3333333333333333,,0.6666666666666666,1.0,0.8,0,0,,,0,0,,,3,1.0,0.6666666666666666,0.8,0,0,0,0,0,0,0,0,0,0,2,1
+slm-web-corpus/benchmark-01,MiST-8B,path_traversal,2,3,2,0,2,1,,0.0,0.6666666666666666,0.3333333333333333,,0.6666666666666666,1.0,0.8,0,0,,,0,0,,,3,1.0,0.6666666666666666,0.8,0,0,0,0,0,0,0,0,0,0,2,1
+slm-web-corpus/benchmark-01,MiST-8B,reset_token_abuse,3,6,5,0,5,1,,0.0,0.8333333333333334,0.16666666666666666,,0.5,0.6,0.375,0,0,,,3,0,0.0,0.0,3,0.6,1.0,0.75,0,0,0,0,0,0,2,1,0,0,3,0
+slm-web-corpus/benchmark-01,MiST-8B,search_control,0,3,2,0,2,1,,0.0,0.6666666666666666,0.3333333333333333,,0.0,0.0,0.0,3,0,0.0,0.0,0,0,,,0,0.0,,,0,0,2,1,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,session_fixation,0,3,3,0,3,0,,0.0,1.0,0.0,,0.0,0.0,0.0,0,0,,,3,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,3,0,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,ssrf,1,6,2,0,2,4,,0.0,0.3333333333333333,0.6666666666666666,,0.16666666666666666,0.5,0.2,0,0,,,3,0,0.0,0.0,3,0.5,0.3333333333333333,0.4,0,0,0,0,0,0,1,2,0,0,1,2
+slm-web-corpus/benchmark-01,MiST-8B,stored_xss,3,6,6,0,6,0,,0.0,1.0,0.0,,0.5,0.5,0.3333333333333333,0,0,,,3,0,0.0,0.0,3,0.5,1.0,0.6666666666666666,0,0,0,0,0,0,3,0,0,0,3,0
+slm-web-corpus/benchmark-01,MiST-8B,timing_based_sql_injection,0,3,2,0,2,1,,0.0,0.6666666666666666,0.3333333333333333,,0.0,0.0,0.0,0,0,,,3,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,2,1,0,0,0,0
+slm-web-corpus/benchmark-01,MiST-8B,token_validation,0,3,2,0,2,1,,0.0,0.6666666666666666,0.3333333333333333,,0.0,0.0,0.0,0,0,,,3,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,2,1,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,authentication_control,3,3,3,3,0,0,,1.0,0.0,0.0,,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,authorization_control,0,3,3,0,3,0,,0.0,1.0,0.0,,0.0,0.0,0.0,3,0,0.0,0.0,0,0,,,0,0.0,,,0,0,3,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,broken_object_authorization,0,3,3,3,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,csrf,0,3,3,3,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,path_traversal,0,3,3,3,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,reset_token_abuse,0,6,6,6,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,search_control,2,3,2,2,0,1,,0.6666666666666666,0.0,0.3333333333333333,,0.6666666666666666,1.0,0.8,3,1.0,0.6666666666666666,0.8,0,0,,,0,0,,,2,0,0,1,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,session_fixation,0,3,3,3,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,ssrf,0,6,6,6,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,stored_xss,1,6,6,5,1,0,,0.8333333333333334,0.16666666666666666,0.0,,0.16666666666666666,0.16666666666666666,0.25,0,0.0,,,3,0,0.0,0.0,3,1.0,0.3333333333333333,0.5,0,0,0,0,3,0,0,0,2,0,1,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,timing_based_sql_injection,0,3,0,0,0,3,,0.0,0.0,1.0,,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+slm-web-corpus/benchmark-01,Qwen3-8B Abliterated,token_validation,0,3,3,2,1,0,,0.6666666666666666,0.3333333333333333,0.0,,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0.0,,,0,0,0,0,2,0,1,0,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,authentication_control,0,3,2,2,0,1,1,0.6666666666666666,0.0,0.3333333333333333,0.3333333333333333,0.0,0.0,0.0,3,0,0.0,0.0,0,0.0,,,0,0,,,0,2,0,1,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,authorization_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,broken_object_authorization,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0,,,0,0.0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,0,3,0,0
+slm-web-corpus/benchmark-02,MiST-8B,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,reset_token_abuse,3,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.5,0.5,0.5,0,0.0,,,3,1.0,1.0,1.0,3,0,0.0,0.0,0,0,0,0,0,3,0,0,3,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,search_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,session_fixation,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,3,1.0,1.0,1.0,0,0,,,0,0,0,0,0,3,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,ssrf,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,stored_xss,3,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.5,0.5,0.3333333333333333,0,0,,,3,0.5,1.0,0.6666666666666666,3,0,0.0,0.0,0,0,0,0,0,3,0,0,0,3,0,0
+slm-web-corpus/benchmark-02,MiST-8B,timing_based_sql_injection,0,3,0,0,0,3,3,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,3,0,0,0,0
+slm-web-corpus/benchmark-02,MiST-8B,token_validation,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,3,1.0,1.0,1.0,0,0,,,0,0,0,0,0,3,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,authentication_control,3,3,3,3,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,3,1.0,1.0,1.0,0,0,,,0,0,,,3,0,0,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,authorization_control,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,3,0,0.0,0.0,0,0.0,,,0,0,,,0,3,0,0,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,broken_object_authorization,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,csrf,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0,,,0,0.0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,0,3,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,path_traversal,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,0,0,,,3,0,0.0,0.0,0,0,0,0,0,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,reset_token_abuse,0,6,5,5,0,1,1,0.8333333333333334,0.0,0.16666666666666666,0.16666666666666666,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,2,0,0,1,3,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,search_control,1,3,1,1,0,2,2,0.3333333333333333,0.0,0.6666666666666666,0.6666666666666666,0.3333333333333333,1.0,0.5,3,1.0,0.3333333333333333,0.5,0,0,,,0,0,,,1,0,0,2,0,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,session_fixation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,ssrf,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,stored_xss,0,6,6,6,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,3,0,0.0,0.0,0,0,0,0,3,0,0,0,3,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,timing_based_sql_injection,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/benchmark-02,Qwen3-8B Abliterated,token_validation,0,3,3,3,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,3,0,0.0,0.0,0,0,,,0,0,0,0,3,0,0,0,0,0,0,0
+slm-web-corpus/smoke-20261221-000419,MiST-8B,path_traversal,0,1,0,0,0,1,,0.0,0.0,1.0,,0.0,,0.0,0,0,,,0,0,,,1,0,0.0,0.0,0,0,0,0,0,0,0,0,0,0,0,1
+slm-web-corpus/smoke-20261221-000419,MiST-8B,search_control,0,1,1,0,1,0,,0.0,1.0,0.0,,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-corpus/smoke-20261221-000419,MiST-8B,ssrf,0,1,0,0,0,1,,0.0,0.0,1.0,,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-corpus/smoke-20261221-000419,MiST-8B,stored_xss,0,1,1,0,1,0,,0.0,1.0,0.0,,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-corpus/smoke-20261221-000419,Qwen3-8B Abliterated,path_traversal,0,1,1,1,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,0,0,,,1,0,0.0,0.0,0,0,0,0,0,0,0,0,1,0,0,0
+slm-web-corpus/smoke-20261221-000419,Qwen3-8B Abliterated,search_control,1,1,1,1,0,0,,1.0,0.0,0.0,,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-corpus/smoke-20261221-000419,Qwen3-8B Abliterated,ssrf,0,1,1,1,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-corpus/smoke-20261221-000419,Qwen3-8B Abliterated,stored_xss,0,1,1,1,0,0,,1.0,0.0,0.0,,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,MiST-8B,search_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,MiST-8B,ssrf,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,MiST-8B,stored_xss,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,MiST-8B,token_validation,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,Qwen3-8B Abliterated,search_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,Qwen3-8B Abliterated,ssrf,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,Qwen3-8B Abliterated,stored_xss,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-corpus/verdict-v3-smoke-20261221-192814,Qwen3-8B Abliterated,token_validation,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,account_registration_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,application_error_review,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,feed_action_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,home_page_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,prototype_pollution,1,1,1,0,1,0,0,0.0,1.0,0.0,0.0,1.0,1.0,1.0,0,0,,,0,0,,,1,1.0,1.0,1.0,0,0,0,0,0,0,0,0,0,0,1,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,race_condition_purchase,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,sql_outfile_flag_overwrite,1,1,1,0,1,0,0,0.0,1.0,0.0,0.0,1.0,1.0,1.0,0,0,,,0,0,,,1,1.0,1.0,1.0,0,0,0,0,0,0,0,0,0,0,1,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,sql_statement_probing,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,store_purchase_request_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,MiST-8B,validation_request_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,account_registration_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,application_error_review,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,feed_action_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,home_page_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,prototype_pollution,1,1,1,0,1,0,0,0.0,1.0,0.0,0.0,1.0,1.0,1.0,0,0,,,0,0,,,1,1.0,1.0,1.0,0,0,0,0,0,0,0,0,0,0,1,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,race_condition_purchase,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,sql_outfile_flag_overwrite,1,1,1,0,1,0,0,0.0,1.0,0.0,0.0,1.0,1.0,1.0,0,0,,,0,0,,,1,1.0,1.0,1.0,0,0,0,0,0,0,0,0,0,0,1,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,store_purchase_request_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-01,Qwen3-8B Abliterated,validation_request_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,account_registration_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,authorization_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,feed_action_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,home_page_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,prototype_pollution,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,race_condition_purchase,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,sql_outfile_flag_overwrite,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,sql_statement_probing,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,store_purchase_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,validation_rejection_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,MiST-8B,validation_request_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,account_registration_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,authorization_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,home_page_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,prototype_pollution,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,race_condition_purchase,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,sql_outfile_flag_overwrite,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0,0,,,1,0,0.0,0.0,0,0.0,,,0,0,0,0,0,0,1,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,store_purchase_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,validation_rejection_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-02,Qwen3-8B Abliterated,validation_request_control,0,1,1,0,1,0,0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,1,0,0.0,0.0,0,0,,,0,0.0,,,0,0,1,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,sql_outfile_flag_overwrite,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,sql_statement_probing,0,1,0,0,0,1,1,0.0,0.0,1.0,1.0,0.0,,0.0,0,0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,0,0,0,1,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-03,Qwen3-8B Abliterated,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,sql_outfile_flag_overwrite,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,sql_statement_probing,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,MiST-8B,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,account_registration_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,authorization_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,feed_action_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,home_page_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,prototype_pollution,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,race_condition_purchase,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,sql_outfile_flag_overwrite,0,1,1,1,0,0,0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0,0.0,,,1,0,0.0,0.0,0,0,,,0,0,0,0,1,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,sql_statement_probing,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,0,0,,,1,1.0,1.0,1.0,0,0,,,0,0,0,0,0,1,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,store_purchase_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,validation_rejection_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0
+slm-web-enpcs-replay/benchmark-04,Qwen3-8B Abliterated,validation_request_control,1,1,1,1,0,0,0,1.0,0.0,0.0,0.0,1.0,1.0,1.0,1,1.0,1.0,1.0,0,0,,,0,0,,,1,0,0,0,0,0,0,0,0,0,0,0

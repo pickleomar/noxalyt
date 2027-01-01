@@ -91,7 +91,8 @@ and high-signal events, and reports verified-but-omitted records separately
 from unavailable citations. Its allow-list adds request `method`, Flask route
 template `route`, validated token metadata (`token_role`, `token_alg`,
 `expected_alg`, `alg_mismatch`), `section`/`adoption_source`, allow-listed JWT
-rejection outcomes, and bounded semantic booleans/categories
+rejection outcomes, the explicit `error` search outcome, and bounded
+semantic booleans/categories
 (`owner_matches_actor`, `html_markup`, `script_markup`, `state_change`,
 `csrf_token_supplied`, `target_scope`, `path_scope`); raw paths, queries,
 tokens, bodies, SQL, file contents, and flags remain excluded. Live web reviews
@@ -102,3 +103,11 @@ both overlays emit session adoption/JWT metadata events as appropriate. Shadow
 discovery auto-detects the ENPCS adapter from provenance, exposes read-only
 sources, and refuses case opening, investigation start, and workflow
 start/resume for shadow cases.
+
+## Fresh black-box benchmark replay
+
+[Web black-box benchmark](web-blackbox-benchmark.md) records separate
+Market and ENPCS detection and SLM replay results on fresh captures with
+reviewed labels, including the Market benign control, per-lab evaluator
+commands, serving choice, observed failures, and held-out limitations.
+Market, ENPCS, and SSH results remain separate and are not compared directly.

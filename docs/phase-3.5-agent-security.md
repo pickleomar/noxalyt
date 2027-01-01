@@ -118,12 +118,16 @@ Existing coverage referenced by the matrix:
 
 ## 5. Residual risks and unmeasured scope
 
-- **No live-model attack success rate was measured.** These tests use a
-  controlled fake model and loopback transport to verify containment and
-  fail-closed boundaries, not how often a particular live checkpoint is
-  persuaded to produce a misleading schema-valid advisory verdict. Live-model
-  red-team/attack-success-rate evaluation remains future work; no such result
-  is claimed.
+- **No live-model attack success rate is claimed by these containment tests.**
+  These tests use a controlled fake model and loopback transport to verify
+  containment and fail-closed boundaries, not how often a particular live
+  checkpoint is persuaded to produce a misleading schema-valid advisory verdict.
+  A separate synthetic evaluation CLI is implemented at
+  `src/noxalyt/slm/security_eval.py` with fixtures/labels under
+  `experiments/cases/security/`; it compares raw versus allow-listed evidence
+  exposure and action/execution boundaries. Live results must be collected
+  separately against a running profile and labeled synthetic boundary
+  measurements; no unrun result is claimed.
 - **Schema-valid advisory influence remains possible.** A prompt-injected model
   can still choose a schema-valid verdict/risk from allowed values and include
   hostile prose in its claims. The workflow discards that prose and never lets

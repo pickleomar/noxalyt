@@ -250,7 +250,7 @@ PYTHONPATH=src .venv/bin/python -m noxalyt.knowledge.retrieval_eval \
 ```
 
 
-- Core suite: **203 tests OK** (2 optional integration tests skipped without
+- Core suite: **211 tests OK** (2 optional integration tests skipped without
   env vars).
 - Analyst API suite: **45 tests OK**.
 - Optional FastEmbed integration: **1 test OK**.

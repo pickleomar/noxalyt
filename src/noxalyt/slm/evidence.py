@@ -84,6 +84,7 @@ WEB_AUDIT_OUTCOMES = {
     "accepted", "allowed", "denied", "failed", "fetched", "granted", "invalid_credentials",
     "issued", "not_found", "ok", "queued", "read", "rejected", "served", "stored", "success", "viewed",
 }
+WEB_AUDIT_OUTCOMES_V2 = WEB_AUDIT_OUTCOMES | {"error"}
 SAFE_EVIDENCE_PROJECTIONS = {"safe-evidence-v1", "safe-evidence-v2"}
 WEB_AUDIT_PROJECTIONS = {"web-audit-v1", "web-audit-v2"}
 SUPPORTED_PROJECTIONS = SAFE_EVIDENCE_PROJECTIONS | WEB_AUDIT_PROJECTIONS
@@ -299,7 +300,9 @@ def _fields(record, web_audit, version=1):
             if kind == "jwt_rejected":
                 if isinstance(outcome, str) and outcome in JWT_REJECTION:
                     fields["outcome"] = outcome
-            elif isinstance(outcome, str) and outcome in WEB_AUDIT_OUTCOMES:
+            elif isinstance(outcome, str) and outcome in (
+                WEB_AUDIT_OUTCOMES_V2 if version >= 2 else WEB_AUDIT_OUTCOMES
+            ):
                 fields["outcome"] = outcome
             for name in ("rotated", "alg_mismatch", "prototype_keys", "delayed", "architect_reward"):
                 if type(row.get(name)) is bool:
@@ -518,7 +521,7 @@ def build_packet(evidence_ids, evidence, root, *, web_audit=False, projection=No
         raise ValueError("evidence_ids must be a list of strings")
     if not all(isinstance(item, str) and item for item in evidence_ids):
         raise ValueError("evidence_ids must be a list of strings")
-    name, is_web, version, _ = resolve_projection(projection, web_audit=web_audit)
+    _, is_web, version, _ = resolve_projection(projection, web_audit=web_audit)
     if version == 1:
         if max_records is not None and (type(max_records) is not int or not 1 <= max_records <= MAX_RECORDS):
             raise ValueError("max_records is outside the allowed range")

@@ -1,8 +1,8 @@
-"""Deterministic Phase 1 workflow stub.
+"""Deterministic offline workflow runner.
 
-The real LangGraph workflow and SLM integration arrive in Phase 3. This stub
-exercises the shared contracts, retrieval boundary, proposal lifecycle, and
-audit trail without calling a model or executing a real lab action.
+Used as the analyst API default when no serving profile is configured and by
+tests to exercise the shared contracts, retrieval boundary, proposal lifecycle,
+and audit trail without calling a model or executing a real lab action.
 """
 
 from typing import Any
@@ -29,7 +29,7 @@ def _evidence_ids(case: dict[str, Any]) -> list[str]:
 
 
 class FakeWorkflowRunner:
-    """Walking-skeleton workflow used until the real agent workflow is wired."""
+    """Offline fallback workflow with no model or lab-action dependencies."""
 
     def __init__(self, *, propose_action: bool = True):
         self.propose_action = propose_action

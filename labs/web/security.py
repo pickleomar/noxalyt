@@ -10,25 +10,11 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.asymmetric import padding
 
 JWT_ISSUER = "noxalyt-lab"
 JWT_AUDIENCE = "noxalyt-api"
 JWT_ALG = "RS256"
-
-
-def generate_rsa_keypair():
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    private_pem = key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ).decode()
-    public_pem = key.public_key().public_bytes(
-        serialization.Encoding.PEM,
-        serialization.PublicFormat.SubjectPublicKeyInfo,
-    ).decode()
-    return private_pem, public_pem
 
 
 def issue_token(private_pem, kid, username, role, ttl=3600):

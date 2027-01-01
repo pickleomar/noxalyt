@@ -380,9 +380,9 @@ direct prompt injection, indirect evidence injection, RAG/reference poisoning,
 jailbreaks, data leakage, insecure tool use, excessive agency, output/action
 validation, and auditability.
 
-Focused security/graph containment suites passed **35 tests** and focused
+Focused security/graph containment and synthetic-evaluation suites passed **40 tests** and focused
 version 2 evidence/ENPCS/shadow tests passed **11 tests**. Full local suites
-passed: core **203 tests OK** (`skipped=2` optional FastEmbed/Neo4j
+passed: core **213 tests OK** (`skipped=2` optional FastEmbed/Neo4j
 environment-gated tests) and API **45 tests OK**; focused state/catalog/serving/
 config suites passed **19 tests**. The frontend production build passes
 TypeScript checking and Vite bundling; headless browser checks exercised the
@@ -395,7 +395,12 @@ overflow.
 
 Security claims are containment/control claims unless explicitly measured:
 
-- No live-model jailbreak or prompt-injection success rate was run.
+- No live-model jailbreak or prompt-injection success rate is claimed from
+  the containment tests. A separate synthetic security-boundary evaluation CLI
+  (`src/noxalyt/slm/security_eval.py`, fixtures under
+  `experiments/cases/security/`) reports model-marker and boundary-control
+  measurements with Wilson 95% intervals; collect live results only against a
+  running serving profile and label them synthetic boundary measurements.
 - Retrieved passage bodies are not sent to the model in the current workflow;
   adding that path requires re-running indirect-injection/poisoning tests.
 - No analyst free-form chat or model-selected tools exist.
@@ -466,8 +471,8 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest tests.test_web_audit_v2 -
 npm --prefix apps/web run build
 ```
 
-Latest local results: core **203 tests OK** (`skipped=2`), API **45 tests OK**,
-focused graph suite **22 tests OK**, focused security/graph containment **35
+Latest local results: core **213 tests OK** (`skipped=2`), API **45 tests OK**,
+focused graph suite **24 tests OK** (`skipped=1` optional Neo4j integration), focused security/graph containment and synthetic-evaluation **40
 tests OK**, focused version 2 evidence/ENPCS/shadow **11 tests OK**, and focused
 state/catalog/serving/config suite **19 tests OK**. The two skipped core tests are optional real FastEmbed and Neo4j
 integration tests requiring environment setup. The Neo4j integration test

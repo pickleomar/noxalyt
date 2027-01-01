@@ -1,6 +1,6 @@
 """Versioned local SLM serving registry and adapter."""
 
-from .adapter import ServingAdapter, VersionedServingAdapter
+from .adapter import VersionedServingAdapter
 from .providers import Profile, create_client, load_profile
 from .vllm import VLLMClient
 from .registry import (
@@ -33,7 +33,6 @@ __all__ = [
     "SERVING_REGISTRY_VERSION",
     "ModelConfig",
     "PromptConfig",
-    "ServingAdapter",
     "ServingConfig",
     "VersionedServingAdapter",
     "get_model_config",

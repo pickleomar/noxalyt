@@ -8,8 +8,6 @@ from apps.api.auth import LocalAuth, Principal
 from noxalyt.llmops.registry import build_run_detail
 from noxalyt.state.store import SqliteStateStore
 
-SOURCE_TYPES = ("benchmark", "workflow", "slm_investigation")
-
 
 def _filter(value: str | None) -> str | None:
     if value is None:

@@ -435,9 +435,9 @@ source-scoped ambiguous details and cases, migration 5 legacy case/settings
 persistence, serving allow-list/path containment/RBAC/audit/persistence/health
 probe/checkpoint fail-closed behavior, root dotenv parsing/precedence, launcher
 `--check` validation, and all existing analyst/foundation API tests. Local
-full-suite results: core suite 203 tests OK (`skipped=2`), API suite 45 tests
+full-suite results: core suite 211 tests OK (`skipped=2`), API suite 45 tests
 OK, focused graph explorer + intelligence + knowledge API suite 22 tests OK,
-focused security/graph containment suite 35 tests OK and focused version 2
+focused security/graph containment and synthetic-evaluation suite 40 tests OK and focused version 2
 evidence/ENPCS/shadow suite 11 tests OK; production frontend build passes
 (`tsc --noEmit` and `vite build`).
 

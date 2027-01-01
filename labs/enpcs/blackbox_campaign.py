@@ -23,7 +23,7 @@ import sys
 import threading
 import time
 from http.client import HTTPConnection
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 
 
 def b64url(raw: bytes) -> str:

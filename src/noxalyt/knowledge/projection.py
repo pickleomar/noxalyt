@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from noxalyt.knowledge.graph import (
-    InMemoryKnowledgeGraph,
     Neo4jKnowledgeGraph,
     ObservedEntity,
     ObservedRelationship,
@@ -85,6 +84,14 @@ def _timestamp(value: Any) -> str | None:
     return normalized
 
 
+def _ordered_timestamps(values: list[str]) -> list[str]:
+    """Order normalized timestamps chronologically, not as variable-width text."""
+    return sorted(
+        values,
+        key=lambda value: (_safe_timestamp(value, "timestamp")[1], value),
+    )
+
+
 def _safe_property_value(value: Any) -> str | int | bool | None:
     if value is None or isinstance(value, bool):
         return value
@@ -125,7 +132,7 @@ class _EntityDraft:
                 self.properties[key] = checked
 
     def to_observed(self) -> ObservedEntity:
-        timestamps = sorted(self.timestamps) if self.timestamps else []
+        timestamps = _ordered_timestamps(self.timestamps) if self.timestamps else []
         return ObservedEntity(
             kind=self.kind,
             key=self.key,
@@ -168,7 +175,7 @@ class _RelationshipDraft:
                 self.properties[key] = checked
 
     def to_observed(self) -> ObservedRelationship:
-        timestamps = sorted(self.timestamps) if self.timestamps else []
+        timestamps = _ordered_timestamps(self.timestamps) if self.timestamps else []
         properties = dict(self.properties)
         properties["event_count"] = self.count
         return ObservedRelationship(
@@ -639,17 +646,6 @@ def project_jsonl_files(case_id: str, paths: Iterable[str | Path]) -> tuple[list
                 raise ValueError(f"{file_path}:{number}: event must be an object")
             events.append(value)
     return project_events(case_id, events)
-
-
-def ingest_projection(
-    graph: InMemoryKnowledgeGraph | Neo4jKnowledgeGraph,
-    case_id: str,
-    entities: list[ObservedEntity],
-    relationships: list[ObservedRelationship],
-) -> dict[str, int]:
-    if not entities:
-        raise ValueError("no projectable normalized events were found")
-    return graph.ingest_observed(case_id, entities, relationships)
 
 
 def main(argv: list[str] | None = None) -> None:

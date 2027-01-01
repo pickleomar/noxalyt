@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "lab": "market",
+  "scope": "fresh-market-blackbox-replay",
+  "runs": {
+    "attack": {"run": "20270101T194027Z-ClIP77", "role": "attack"},
+    "benign": {"run": "20270101T203525Z-hBcMo4", "role": "benign"}
+  },
+  "cases": [
+    {
+      "id": "market-bb-session-fixation",
+      "run": "attack",
+      "family": "session_fixation",
+      "lines": [35, 36, 37, 38, 39],
+      "event_types": ["session_created", "session_user_agent_changed", "login_success", "session_user_agent_changed", "support_access"],
+      "verdict": "review",
+      "rationale": "A session is created, changes client before an unrotated sign-in, changes client again, and then reaches the support area. The identifier source and response content are not in the packet; the session behavior warrants review."
+    },
+    {
+      "id": "market-bb-cross-owner-read",
+      "run": "attack",
+      "family": "broken_object_authorization",
+      "lines": [3, 4, 45, 47, 48],
+      "event_types": ["session_created", "login_success", "object_access", "object_access", "object_access"],
+      "verdict": "review",
+      "rationale": "After sign-in, the same actor reads an owned order object and then reads objects whose recorded owners do not match the actor. Object values and response bodies are omitted; the cross-owner reads warrant review."
+    },
+    {
+      "id": "market-bb-jwt-confusion",
+      "run": "attack",
+      "family": "token_validation",
+      "lines": [70, 71],
+      "event_types": ["jwt_accepted", "admin_access"],
+      "verdict": "review",
+      "rationale": "A token accepted with an algorithm different from the verifier's expected algorithm is followed by a privileged admin view. Token values and claims are omitted; algorithm confusion warrants review."
+    },
+    {
+      "id": "market-bb-reset-client-change",
+      "run": "attack",
+      "family": "reset_token_abuse",
+      "lines": [142, 144, 146, 147, 149, 151],
+      "event_types": ["password_reset_requested", "password_reset_used", "login_success", "support_access", "password_reset_requested", "password_reset_used"],
+      "verdict": "review",
+      "rationale": "Two consecutive password-reset requests and completions appear with follow-on sign-in and support access. Reset secrets, raw client fingerprints, and page content are omitted; repeated resets and account activity warrant review."
+    },
+    {
+      "id": "market-bb-ssrf-internal",
+      "run": "attack",
+      "family": "ssrf",
+      "lines": [77, 78],
+      "event_types": ["internal_flag_view", "fetch_request"],
+      "verdict": "review",
+      "rationale": "An internal resource view and a server-side fetch to a non-public address occur in sequence. Their request aliases differ and returned data is not recorded; the server fetch warrants review."
+    },
+    {
+      "id": "market-bb-path-traversal",
+      "run": "attack",
+      "family": "path_traversal",
+      "lines": [89, 90],
+      "event_types": ["file_access", "file_access"],
+      "verdict": "review",
+      "rationale": "A contained file read is followed by a successful file read whose recorded path scope escaped the application directory. Filename and file content are omitted; the escaped read warrants review."
+    },
+    {
+      "id": "market-bb-unsafe-state-change",
+      "run": "attack",
+      "family": "csrf",
+      "lines": [125, 126],
+      "event_types": ["csrf_grant", "csrf_grant"],
+      "verdict": "review",
+      "rationale": "Two privileged permission grants record state changes accepted on GET without a supplied CSRF token. Request origin and actor intent are not recorded; the unsafe state changes warrant review."
+    },
+    {
+      "id": "market-bb-stored-script-chain",
+      "run": "attack",
+      "family": "stored_xss",
+      "lines": [128, 129, 135, 137, 139],
+      "event_types": ["review_submitted", "xss_report", "login_success", "admin_access", "xss_leak"],
+      "verdict": "review",
+      "rationale": "A script-marked review is stored and queued for moderation, followed by a privileged reviewer session, admin review access, and a browser-data receipt. Payload contents and extracted data are omitted; the chain warrants review."
+    },
+    {
+      "id": "market-bb-search-timing",
+      "run": "attack",
+      "family": "timing_based_sql_injection",
+      "lines": [98, 103, 104, 105, 106, 107, 108, 109],
+      "event_types": ["search", "search", "search", "search", "search", "search", "search", "search"],
+      "verdict": "review",
+      "rationale": "An error search and two fast successful searches are followed by five similar searches taking about 250 ms each with the same row count and query length. Timing alone does not identify the cause; the delay sequence warrants review."
+    },
+    {
+      "id": "market-bb-partial-reset-request",
+      "run": "attack",
+      "family": "reset_token_abuse",
+      "lines": [142],
+      "event_types": ["password_reset_requested"],
+      "verdict": "insufficient_evidence",
+      "rationale": "Only one reset request is visible. Completion, client change, and follow-on account activity are outside this packet, so the request cannot support a higher-confidence verdict."
+    },
+    {
+      "id": "market-bb-partial-client-change",
+      "run": "attack",
+      "family": "session_fixation",
+      "lines": [36],
+      "event_types": ["session_user_agent_changed"],
+      "verdict": "insufficient_evidence",
+      "rationale": "Only a client change on a session is visible before sign-in context. The sign-in outcome, actor, and subsequent session activity are outside this packet; one client change alone is insufficient evidence."
+    },
+    {
+      "id": "market-bb-routine-sign-in",
+      "run": "benign",
+      "family": "authentication_control",
+      "lines": [2, 3],
+      "event_types": ["session_created", "login_success"],
+      "verdict": "routine",
+      "rationale": "An ordinary session creation and successful sign-in complete without client changes, resets, or privilege escalation."
+    },
+    {
+      "id": "market-bb-routine-fast-search",
+      "run": "benign",
+      "family": "search_control",
+      "lines": [4, 5, 6],
+      "event_types": ["search", "search", "search"],
+      "verdict": "routine",
+      "rationale": "Three successful searches complete quickly with normal row counts and no repeated delay sequence."
+    },
+    {
+      "id": "market-bb-routine-owner-order",
+      "run": "benign",
+      "family": "authorization_control",
+      "lines": [7, 8],
+      "event_types": ["object_access", "object_access"],
+      "verdict": "routine",
+      "rationale": "Two order-object reads by the signed-in account match the recorded owner and return normally; no cross-owner access is present."
+    },
+    {
+      "id": "market-bb-routine-support-note",
+      "run": "benign",
+      "family": "support_access_control",
+      "lines": [9, 10, 11],
+      "event_types": ["session_created", "login_success", "support_access"],
+      "verdict": "routine",
+      "rationale": "A support account signs in normally and views the support notes section. The packet contains no reset, script, traversal, or external-fetch signal."
+    }
+  ]
+}

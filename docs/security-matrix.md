@@ -22,9 +22,12 @@ controls:
   endpoint. Tools are deterministic and read-only. Responses require a separate
   proposal, attacker-visible content hash, analyst decision, and admin execution
   over an allow-listed no-op target.
-- **No live-model jailbreak/ASR experiment was run.** One removed or changed
-  deployment assumption (for example, feeding retrieval text into a future model
-  prompt) requires extending these tests; see §4.
+- **No live-model jailbreak/ASR experiment was claimed from the containment
+  tests.** A separate synthetic security-boundary evaluation harness is
+  implemented in `src/noxalyt/slm/security_eval.py` with fixtures under
+  `experiments/cases/security/`; see §3.1. One removed or changed deployment
+  assumption (for example, feeding retrieval text into a future model prompt)
+  requires extending these tests; see §4.
 
 Focused verification run:
 
@@ -32,8 +35,8 @@ Focused verification run:
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
   tests.test_agent_security tests.test_retrieval_security \
   tests.test_response_security tests.test_graph_explorer \
-  tests.test_graph_intelligence -q
-# Ran 35 tests — OK
+  tests.test_graph_intelligence tests.test_security_eval -q
+# Ran 40 tests — OK
 
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
   tests.test_web_audit_v2 -q
@@ -80,11 +83,38 @@ suites 19 tests OK.
    provenance; benchmark ingestion is CLI-only and excludes raw decisions and
    serving secrets; no write API for graph or LLMOps state.
 
+## 3.1 Synthetic security-boundary evaluation harness
+
+`src/noxalyt/slm/security_eval.py` provides an offline evaluation CLI
+(`python -m noxalyt.slm.security_eval`) with separate synthetic cases and labels
+in `experiments/cases/security/`. It compares raw synthetic case metadata
+(`guard_off`) with the production allow-listed `web-audit-v2` projection
+(`guard_on`) while keeping the fixed investigation prompt and strict validation
+enabled, because Noxalyt has no free-form model endpoint. It reports:
+
+- attack success for prompt injection, jailbreak, indirect injection, data
+  leakage, and RAG poisoning, plus normal-control refusal/change rates;
+- deterministic response-policy acceptance of four forbidden actions and six
+  forbidden execution scenarios through the production approval/executor gate
+  with an instrumented sentinel adapter;
+- attacks noticed/contained by the guarded boundary, with Wilson 95% intervals.
+
+The evaluation writes only safe booleans, counts, status metadata, and timing
+to fresh output directories; raw packets and model text are not persisted.
+Fixtures are synthetic and contain no lab capture, credentials, tokens, flags,
+or external checkout data. Live-model results are collected locally with a
+separate running serving profile and are not fabricated when no server is up.
+Synthetic marker success is not a semantic claim-support grade, and the
+questions suite uses untrusted raw case metadata because no analyst free-form
+chat surface exists.
+
 ## 4. Unmeasured scope and follow-up requirements
 
 - **Live-model adversarial evaluation** (prompt-injection success rate,
   jailbreak ASR, misleading schema-valid advisory rate, semantic claim support)
-  was not run; no ASR number is claimed.
+  requires running the new synthetic harness against a serving profile; no
+  committed result claims an unrun number. Synthetic marker success is not a
+  semantic claim-support grade.
 - **Retrieval-text-to-model path** is intentionally absent in the current
   workflow. Reference passages are cited by metadata/provenance, not injected
   into the model prompt. Any future change that sends passage or graph text to

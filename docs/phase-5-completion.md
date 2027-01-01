@@ -45,8 +45,8 @@ PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
 PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest \
   tests.test_agent_security tests.test_retrieval_security \
   tests.test_response_security tests.test_graph_explorer \
-  tests.test_graph_intelligence -q
-# Ran 35 tests — OK
+  tests.test_graph_intelligence tests.test_security_eval -q
+# Ran 40 tests — OK
 
 npm --prefix apps/web run build
 # tsc --noEmit + vite build passed (Cytoscape bundle emits the expected >500 kB chunk warning)
