@@ -1,6 +1,7 @@
 """Noxalyt Market: CTF web lab with stable evidence."""
 
 import hmac
+import ipaddress
 import os
 import re
 import secrets
@@ -63,6 +64,40 @@ app.secret_key = SETTINGS["flask_secret"]
 
 NO_SESSION_PATHS = {"/healthz", "/api/public-key", "/api/config", "/api/login", "/internal/flag"}
 SID_PATTERN = re.compile(r"[A-Za-z0-9_-]{16,128}")
+HTML_TAG = re.compile(r"<\s*/?\s*[A-Za-z][^>]*>")
+SCRIPT_TAG = re.compile(r"<\s*script\b", re.IGNORECASE)
+
+
+def target_scope(hostname):
+    """Return a bounded network category for a server-side fetch target."""
+    host = (hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return "invalid"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if host == "localhost" or host.endswith(".localhost"):
+            return "loopback"
+        if host.endswith((".local", ".internal")):
+            return "local_name"
+        return "external_name"
+    if address.version == 6 and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    if address.is_loopback:
+        return "loopback"
+    if address.is_link_local:
+        return "link_local"
+    if address.is_unspecified:
+        return "unspecified"
+    if address.is_private:
+        return "private"
+    if address.is_multicast:
+        return "multicast"
+    if address.is_reserved:
+        return "reserved"
+    if address.is_global:
+        return "external"
+    return "reserved"
 
 
 def get_db():
@@ -402,6 +437,8 @@ def submit_review(product_id):
         product_id=product_id,
         body_length=len(body),
         body_sha256=digest(body),
+        html_markup=bool(HTML_TAG.search(body)),
+        script_markup=bool(SCRIPT_TAG.search(body)),
         outcome="stored",
     )
     return redirect(url_for("product", product_id=product_id))
@@ -504,6 +541,7 @@ def order_detail(order_id):
         object_type="order",
         object_id=order_id,
         owner_id=order["user_id"],
+        owner_matches_actor=order["user_id"] == g.user["id"],
         outcome="viewed",
     )
     return render_template("order.html", order=order)
@@ -520,6 +558,7 @@ def api_order(order_id):
         object_type="order",
         object_id=order_id,
         owner_id=order["user_id"],
+        owner_matches_actor=order["user_id"] == g.user["id"],
         outcome="viewed",
     )
     return jsonify(
@@ -577,7 +616,13 @@ def admin_grant():
     )
     db.commit()
     flag = db.execute("SELECT value FROM secrets WHERE name='csrf_flag'").fetchone()["value"]
-    audit("csrf_grant", target=team["username"], outcome="granted")
+    audit(
+        "csrf_grant",
+        target=team["username"],
+        state_change=True,
+        csrf_token_supplied=bool(request.form.get("csrf")),
+        outcome="granted",
+    )
     return render_template(
         "result.html",
         outcome="grant issued",
@@ -607,10 +652,16 @@ def forgot_password():
                 username=username,
                 token_length=len(token),
                 expires_at=expires_at.isoformat(),
+                user_agent_sha256=ua_sha(),
                 outcome="issued",
             )
         else:
-            audit("password_reset_requested", username=username, outcome="unknown_user")
+            audit(
+                "password_reset_requested",
+                username=username,
+                user_agent_sha256=ua_sha(),
+                outcome="unknown_user",
+            )
         message = "If the account exists, a reset link has been sent."
     return render_template("forgot_password.html", message=message)
 
@@ -643,7 +694,13 @@ def reset_password(token):
             (token_hash,),
         )
         get_db().commit()
-        audit("password_reset_used", username=row["username"], outcome="success")
+        audit(
+            "password_reset_used",
+            username=row["username"],
+            session_sha256=session_sha(),
+            user_agent_sha256=ua_sha(),
+            outcome="success",
+        )
         return redirect(url_for("login"))
     return render_template("reset_password.html", token=token, error=None)
 
@@ -770,6 +827,7 @@ def api_fetch():
     parsed = urllib.parse.urlsplit(target)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         abort(400)
+    scope = target_scope(parsed.hostname)
     try:
         with urllib.request.urlopen(target, timeout=3) as response:
             body = response.read(4096).decode("utf-8", errors="replace")
@@ -778,6 +836,7 @@ def api_fetch():
         audit(
             "fetch_request",
             target_host=parsed.hostname,
+            target_scope=scope,
             target_path_sha256=digest(parsed.path),
             status=None,
             outcome="error",
@@ -786,6 +845,7 @@ def api_fetch():
     audit(
         "fetch_request",
         target_host=parsed.hostname,
+        target_scope=scope,
         target_path_sha256=digest(parsed.path),
         status=status,
         outcome="fetched",
@@ -804,7 +864,12 @@ def internal_flag():
 @api_session_role()
 def api_file():
     name = request.args.get("name", "welcome.txt")
-    path = Path("files") / name
+    base = Path("files").resolve()
+    path = base / name
+    try:
+        path_scope = "contained" if path.resolve().is_relative_to(base) else "escaped"
+    except OSError:
+        path_scope = "escaped"
     try:
         content = path.read_text(encoding="utf-8")
     except OSError:
@@ -812,10 +877,17 @@ def api_file():
             "file_access",
             name_sha256=digest(name),
             name_length=len(name),
+            path_scope=path_scope,
             outcome="not_found",
         )
         abort(404)
-    audit("file_access", name_sha256=digest(name), name_length=len(name), outcome="read")
+    audit(
+        "file_access",
+        name_sha256=digest(name),
+        name_length=len(name),
+        path_scope=path_scope,
+        outcome="read",
+    )
     return Response(content, mimetype="text/plain")
 
 

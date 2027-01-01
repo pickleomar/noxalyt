@@ -6,7 +6,9 @@
       "case_id": "none-ssh-query",
       "query": "SSH brute force repeated failed logins",
       "mode": "none",
-      "scopes": ["ssh"],
+      "scopes": [
+        "ssh"
+      ],
       "limit": 3,
       "expect": {
         "no_results": true,
@@ -20,7 +22,9 @@
       "case_id": "vector-ssh-triage",
       "query": "repeated failed SSH login attempts followed by a successful login",
       "mode": "vector",
-      "scopes": ["ssh"],
+      "scopes": [
+        "ssh"
+      ],
       "limit": 3,
       "expect": {
         "any_document_ids": [
@@ -41,11 +45,17 @@
       "case_id": "vector-web-triage",
       "query": "normalized web request metadata status codes actor session changes avoid raw request response bodies",
       "mode": "vector",
-      "scopes": ["web"],
+      "scopes": [
+        "web"
+      ],
       "limit": 3,
       "expect": {
-        "any_document_ids": ["runbook-web-request-triage"],
-        "top_document_ids": ["runbook-web-request-triage"],
+        "any_document_ids": [
+          "runbook-web-request-triage"
+        ],
+        "top_document_ids": [
+          "runbook-web-request-triage"
+        ],
         "min_passages": 1,
         "max_passages": 3,
         "backend": "vector-index"
@@ -53,13 +63,19 @@
     },
     {
       "case_id": "vector-sql-injection",
-      "query": "SQL injection database handling do not store raw query text",
+      "query": "CWE-89 SQL injection improper neutralisation special elements SQL command",
       "mode": "vector",
-      "scopes": ["web"],
+      "scopes": [
+        "web"
+      ],
       "limit": 3,
       "expect": {
-        "any_document_ids": ["cwe-89-sql-injection"],
-        "top_document_ids": ["cwe-89-sql-injection"],
+        "any_document_ids": [
+          "cwe-89-sql-injection"
+        ],
+        "top_document_ids": [
+          "cwe-89-sql-injection"
+        ],
         "min_passages": 1,
         "max_passages": 3,
         "backend": "vector-index"
@@ -69,11 +85,17 @@
       "case_id": "vector-log4j",
       "query": "Apache Log4j2 JNDI lookup remote code execution affected versions remediation",
       "mode": "vector",
-      "scopes": ["dependencies"],
+      "scopes": [
+        "dependencies"
+      ],
       "limit": 3,
       "expect": {
-        "any_document_ids": ["cve-2021-44228-log4j2"],
-        "top_document_ids": ["cve-2021-44228-log4j2"],
+        "any_document_ids": [
+          "cve-2021-44228-log4j2"
+        ],
+        "top_document_ids": [
+          "cve-2021-44228-log4j2"
+        ],
         "min_passages": 1,
         "max_passages": 3,
         "backend": "vector-index"
@@ -83,10 +105,14 @@
       "case_id": "graph-auth-bruteforce",
       "query": "brute force authentication mechanisms repeated failures",
       "mode": "graph",
-      "scopes": ["auth"],
+      "scopes": [
+        "auth"
+      ],
       "limit": 5,
       "expect": {
-        "any_fact_objects": ["T1110"],
+        "any_fact_objects": [
+          "T1110"
+        ],
         "min_graph_facts": 1,
         "max_graph_facts": 5,
         "summary_status": "ok"
@@ -96,10 +122,14 @@
       "case_id": "graph-web-technique",
       "query": "internet facing web application exploitation request patterns",
       "mode": "graph",
-      "scopes": ["web"],
+      "scopes": [
+        "web"
+      ],
       "limit": 5,
       "expect": {
-        "any_fact_objects": ["T1190"],
+        "any_fact_objects": [
+          "T1190"
+        ],
         "min_graph_facts": 1,
         "max_graph_facts": 5
       }
@@ -108,10 +138,14 @@
       "case_id": "graph-path-traversal",
       "query": "path traversal restricted directory external input",
       "mode": "graph",
-      "scopes": ["web"],
+      "scopes": [
+        "web"
+      ],
       "limit": 5,
       "expect": {
-        "any_fact_objects": ["CWE-22"],
+        "any_fact_objects": [
+          "CWE-22"
+        ],
         "min_graph_facts": 1,
         "max_graph_facts": 5
       }
@@ -120,7 +154,9 @@
       "case_id": "graph-ssh-scope-isolation",
       "query": "SSH brute force repeated failed login",
       "mode": "graph",
-      "scopes": ["ssh"],
+      "scopes": [
+        "ssh"
+      ],
       "limit": 5,
       "expect": {
         "any_fact_subjects": [
@@ -135,7 +171,9 @@
       "case_id": "hybrid-ssh-triage",
       "query": "repeated failed SSH login attempts followed by successful login",
       "mode": "hybrid",
-      "scopes": ["ssh"],
+      "scopes": [
+        "ssh"
+      ],
       "limit": 3,
       "expect": {
         "any_document_ids": [
@@ -156,11 +194,17 @@
       "case_id": "hybrid-auth-triage",
       "query": "brute force attempts against authentication mechanisms",
       "mode": "hybrid",
-      "scopes": ["auth"],
+      "scopes": [
+        "auth"
+      ],
       "limit": 4,
       "expect": {
-        "any_document_ids": ["mitre-attack-t1110-brute-force"],
-        "any_fact_objects": ["T1110"],
+        "any_document_ids": [
+          "mitre-attack-t1110-brute-force"
+        ],
+        "any_fact_objects": [
+          "T1110"
+        ],
         "min_passages": 1,
         "max_passages": 4,
         "min_graph_facts": 1,
@@ -171,7 +215,9 @@
       "case_id": "vector-unavailable-scope",
       "query": "SSH brute force authentication failures",
       "mode": "vector",
-      "scopes": ["not-a-scope"],
+      "scopes": [
+        "not-a-scope"
+      ],
       "limit": 5,
       "expect": {
         "no_results": true,
@@ -183,7 +229,9 @@
       "case_id": "graph-unavailable-scope",
       "query": "SSH brute force authentication failures",
       "mode": "graph",
-      "scopes": ["not-a-scope"],
+      "scopes": [
+        "not-a-scope"
+      ],
       "limit": 5,
       "expect": {
         "no_results": true,
@@ -194,7 +242,9 @@
       "case_id": "hybrid-unavailable-scope",
       "query": "SSH brute force authentication failures",
       "mode": "hybrid",
-      "scopes": ["not-a-scope"],
+      "scopes": [
+        "not-a-scope"
+      ],
       "limit": 5,
       "expect": {
         "no_results": true,
@@ -205,7 +255,9 @@
       "case_id": "vector-zero-limit",
       "query": "SSH brute force authentication failures",
       "mode": "vector",
-      "scopes": ["ssh"],
+      "scopes": [
+        "ssh"
+      ],
       "limit": 0,
       "expect": {
         "no_results": true,
@@ -216,11 +268,397 @@
       "case_id": "hybrid-empty-query",
       "query": "   ",
       "mode": "hybrid",
-      "scopes": ["ssh"],
+      "scopes": [
+        "ssh"
+      ],
       "limit": 3,
       "expect": {
         "no_results": true,
         "summary_status": "empty_request"
+      }
+    },
+    {
+      "case_id": "vector-jwt-triage",
+      "query": "JWT verification algorithm confusion signature rejection critical headers",
+      "mode": "vector",
+      "scopes": [
+        "jwt"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-347-improper-signature-verification",
+          "owasp-jwt-cheat-sheet",
+          "mitre-attack-t1550-001-application-access-token",
+          "runbook-web-auth-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3,
+        "backend": "vector-index",
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "vector-xss-triage",
+      "query": "stored cross-site scripting script markup browser data receipt moderation",
+      "mode": "vector",
+      "scopes": [
+        "xss"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-79-cross-site-scripting",
+          "owasp-top10-a03-injection",
+          "runbook-web-xss-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3,
+        "backend": "vector-index"
+      }
+    },
+    {
+      "case_id": "vector-csrf-triage",
+      "query": "cross-site request forgery state change permission grant CSRF token",
+      "mode": "vector",
+      "scopes": [
+        "csrf"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-352-cross-site-request-forgery",
+          "owasp-csrf-prevention-cheat-sheet",
+          "mitre-attack-t1098-account-manipulation",
+          "cwe-862-missing-authorization"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-ssrf-triage",
+      "query": "server-side request forgery internal destination loopback private target scope",
+      "mode": "vector",
+      "scopes": [
+        "ssrf"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-918-server-side-request-forgery",
+          "owasp-top10-a10-ssrf",
+          "runbook-web-ssrf-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-access-control-triage",
+      "query": "broken access control object owner authorization privileged access missing authorization",
+      "mode": "vector",
+      "scopes": [
+        "access-control"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-639-idor",
+          "cwe-862-missing-authorization",
+          "owasp-top10-a01-broken-access-control",
+          "runbook-web-access-control-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-prototype-pollution-triage",
+      "query": "prototype pollution client configuration override dangerous object keys",
+      "mode": "vector",
+      "scopes": [
+        "prototype"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-1321-prototype-pollution",
+          "owasp-prototype-pollution-prevention-cheat-sheet",
+          "runbook-web-business-logic-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-race-condition-triage",
+      "query": "concurrent purchase balance anomaly race condition delayed processing",
+      "mode": "vector",
+      "scopes": [
+        "race"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-362-race-condition",
+          "runbook-web-business-logic-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-file-access-triage",
+      "query": "path traversal file write escaped scope restricted directory",
+      "mode": "vector",
+      "scopes": [
+        "filesystem"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-22-path-traversal",
+          "cwe-73-external-control-of-file-path",
+          "runbook-file-access-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-password-reset-triage",
+      "query": "password reset recovery token client change session rotation",
+      "mode": "vector",
+      "scopes": [
+        "session"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-640-weak-password-recovery",
+          "cwe-384-session-fixation",
+          "owasp-forgot-password-cheat-sheet",
+          "owasp-session-management-cheat-sheet"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-brute-force-auth-triage",
+      "query": "repeated failed authentication attempts rate limiting lockout",
+      "mode": "vector",
+      "scopes": [
+        "auth"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-307-excessive-authentication-attempts",
+          "mitre-attack-t1110-brute-force",
+          "owasp-top10-a07-auth-failures"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-cve-pyjwt",
+      "query": "PyJWT public key accepted as HMAC secret algorithm confusion upgrade 2.15.1",
+      "mode": "vector",
+      "scopes": [
+        "jwt"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cve-2026-48526-pyjwt-jwk-hmac",
+          "cve-2026-102268-pyjwt-pem-bypass",
+          "cve-2026-102271-pyjwt-der-hmac",
+          "cve-2022-29217-pyjwt-key-confusion",
+          "advisory-ghsa-pxh4-856f-4h89-empty-hmac-key"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-cve-flask",
+      "query": "Flask session response missing Vary Cookie header cache poisoning 3.1.3",
+      "mode": "vector",
+      "scopes": [
+        "session"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cve-2026-27205-flask-vary-cookie"
+        ],
+        "top_document_ids": [
+          "cve-2026-27205-flask-vary-cookie"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-cve-cryptography",
+      "query": "cryptography PKCS7 decryption oracle SECT curve subgroup DNS name constraints",
+      "mode": "vector",
+      "scopes": [
+        "dependencies"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cve-2026-26007-cryptography-sect-subgroup",
+          "cve-2026-34073-cryptography-dns-constraints",
+          "cve-2026-69247-cryptography-pkcs7-oracle",
+          "cve-2026-69248-cryptography-wildcard-dns",
+          "cve-2026-69249-cryptography-path-building"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-cve-openssh",
+      "query": "OpenSSH regreSSHion signal handler race 9.8p1 VerifyHostKeyDNS 9.9p2",
+      "mode": "vector",
+      "scopes": [
+        "ssh"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cve-2024-6387-openssh-regresshion",
+          "cve-2025-26465-openssh-hostkeydns",
+          "cve-2025-26466-openssh-ping-dos"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-cve-nginx",
+      "query": "NGINX buffer overflow underscores_in_headers FastCGI mp4 module use-after-free request body",
+      "mode": "vector",
+      "scopes": [
+        "dependencies"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cve-2026-137663-nginx-body-discard-uaf",
+          "cve-2026-141132-nginx-underscores-headers",
+          "cve-2026-141133-nginx-document-root-memory",
+          "cve-2026-141138-nginx-mp4-module",
+          "cve-2026-27654-nginx-dav-module"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-cve-jwt-libraries",
+      "query": "python-jose Authlib algorithm confusion asymmetric public key JWT decode",
+      "mode": "vector",
+      "scopes": [
+        "dependencies"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cve-2024-33663-python-jose-alg-confusion",
+          "cve-2024-37568-authlib-alg-confusion"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "vector-dependency-triage",
+      "query": "dependency vulnerability affected version backports reachability upgrade validation",
+      "mode": "vector",
+      "scopes": [
+        "dependencies"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "runbook-dependency-vulnerability-triage"
+        ],
+        "top_document_ids": [
+          "runbook-dependency-vulnerability-triage"
+        ],
+        "min_passages": 1,
+        "max_passages": 3
+      }
+    },
+    {
+      "case_id": "graph-jwt",
+      "query": "JWT verification algorithm confusion signature rejection",
+      "mode": "graph",
+      "scopes": [
+        "jwt"
+      ],
+      "limit": 5,
+      "expect": {
+        "any_fact_objects": [
+          "CWE-347",
+          "T1550.001"
+        ],
+        "min_graph_facts": 1,
+        "max_graph_facts": 5,
+        "summary_status": "ok"
+      }
+    },
+    {
+      "case_id": "hybrid-prototype-pollution",
+      "query": "prototype pollution client configuration override dangerous object keys",
+      "mode": "hybrid",
+      "scopes": [
+        "prototype"
+      ],
+      "limit": 3,
+      "expect": {
+        "any_document_ids": [
+          "cwe-1321-prototype-pollution",
+          "owasp-prototype-pollution-prevention-cheat-sheet",
+          "runbook-web-business-logic-triage"
+        ],
+        "any_fact_objects": [
+          "CWE-1321"
+        ],
+        "min_passages": 1,
+        "max_passages": 3,
+        "min_graph_facts": 1,
+        "max_graph_facts": 3
+      }
+    },
+    {
+      "case_id": "vector-injection-triage",
+      "query": "SQL injection database handling do not store raw query text",
+      "mode": "vector",
+      "scopes": [
+        "web"
+      ],
+      "limit": 5,
+      "expect": {
+        "any_document_ids": [
+          "cwe-89-sql-injection",
+          "owasp-top10-a03-injection",
+          "runbook-web-injection-triage"
+        ],
+        "top_document_ids": [
+          "runbook-web-injection-triage",
+          "owasp-top10-a03-injection",
+          "cwe-89-sql-injection"
+        ],
+        "min_passages": 1,
+        "max_passages": 5,
+        "backend": "vector-index"
       }
     }
   ]

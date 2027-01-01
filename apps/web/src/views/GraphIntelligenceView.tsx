@@ -144,7 +144,7 @@ export function GraphIntelligenceView() {
       ? `/graph-intelligence/findings/${segment(selectedFindingId)}?${detailQuery.toString()}` : null,
     0, revision,
   );
-  const selectedFinding = inList ?? detail.data?.finding ?? null;
+  const selectedFinding = inList ?? detail.data?.finding ?? (!selectedFindingId ? findings.data?.items[0] : null);
   const selectedRule = findings.data?.rules.find(rule => rule.id === selectedFinding?.rule_id) ??
     detail.data?.rule ??
     findings.data?.rules.find(rule => rule.id === ruleId) ?? null;
@@ -164,9 +164,7 @@ export function GraphIntelligenceView() {
   return <div className="page intel-page">
     <header className="page-header">
       <div>
-        <p className="eyebrow">Deterministic graph detection</p>
         <h1>Graph Intelligence</h1>
-        <p className="page-lede">Versioned structural and security rules evaluate a bounded graph snapshot. Each finding exposes relationships, evidence, counts, rule parameters, and reasoning. No LLM-generated detections, anomaly-model labels, or automatic response actions are used.</p>
       </div>
       <div className="inline-actions">
         <Link className="secondary button-link" to={`/knowledge?scope=${scope}`}>Open Knowledge Graph</Link>
@@ -202,7 +200,7 @@ export function GraphIntelligenceView() {
           <input value={timeTo} placeholder="2027-01-02T00:00:00Z" onChange={event => { setTimeTo(event.target.value); setSelectedFindingId(null); }} />
         </label>
         <div className="field field-actions">
-          <button className="primary" onClick={() => setRevision(value => value + 1)} disabled={!findings.data}>Evaluate again</button>
+          <button className="primary" onClick={() => setRevision(value => value + 1)} disabled={!findings.data&&!findings.error}>Evaluate again</button>
           <button className="secondary" onClick={() => { setScope('observed'); setCategory(''); setRuleId(''); setTimeFrom(''); setTimeTo(''); setSelectedFindingId(null); }}>Reset</button>
         </div>
       </div>
@@ -231,7 +229,7 @@ export function GraphIntelligenceView() {
       </div>
       {findings.data.warnings.map(warning => <Notice key={warning}>{warning}</Notice>)}
 
-      <section className="panel" aria-label="Rule evaluation status">
+      <details className="rule-details"><summary>Rule evaluations ({rules.length}) · Filter findings by rule</summary>
         <div className="panel-heading">
           <h2>Rule status</h2>
           <span className="quiet">Click a rule to filter its findings</span>
@@ -250,7 +248,7 @@ export function GraphIntelligenceView() {
           {rule.data_gaps.length > 0 && <span className="rule-gap">Data gap: {rule.data_gaps[0]}</span>}
           {rule.finding_count > 0 && <span className="quiet">{rule.finding_count} finding(s)</span>}
         </button>)}</div>
-      </section>
+      </details>
 
       <div className="intel-layout">
         <section className="panel findings-list" aria-label="Findings">
@@ -258,9 +256,9 @@ export function GraphIntelligenceView() {
             <h2>Findings</h2>
             <span className="count">{findings.data.total}</span>
           </div>
-          {findings.data.items.length === 0 ? <Notice>No matched findings for the current scope, window, and filters. Rules that returned <span className="mono">no_match</span> or <span className="mono">insufficient_data</span> remain visible above.</Notice>
+          {findings.data.items.length === 0 ? <Notice>No matched findings for the current scope, window, and filters. Rules that returned <span className="mono">no_match</span> or <span className="mono">insufficient_data</span> are in Rule evaluations.</Notice>
             : <ul className="finding-list">{findings.data.items.map(item => <li key={item.id}>
-              <button className={selectedFindingId === item.id ? 'finding-item selected' : 'finding-item'}
+              <button className={selectedFinding?.id === item.id ? 'finding-item selected' : 'finding-item'}
                 onClick={() => setSelectedFindingId(item.id)}>
                 <span className="finding-item-head">
                   <strong>{item.rule_title}</strong>

@@ -49,7 +49,7 @@ class InMemoryKnowledgeGraphTests(unittest.TestCase):
 
     def test_reference_ingestion_query_provenance_and_scopes(self):
         counts = self.graph.ingest_corpus(self.corpus)
-        self.assertEqual(counts["documents"], 10)
+        self.assertEqual(counts["documents"], 68)
         self.assertEqual(counts["chunks"], self.corpus.manifest.chunk_count)
         self.assertGreaterEqual(counts["edges"], 10)
         again = self.graph.ingest_corpus(self.corpus)
@@ -163,7 +163,7 @@ class Neo4jIntegrationTests(unittest.TestCase):
         with Neo4jKnowledgeGraph(uri, user, password) as graph:
             graph.verify_connectivity()
             counts = graph.ingest_corpus(corpus, replace=True)
-            self.assertEqual(counts["documents"], 10)
+            self.assertEqual(counts["documents"], 68)
             self.assertEqual(counts["chunks"], corpus.manifest.chunk_count)
             facts = graph.query_facts(
                 "SSH brute force authentication", scopes=["ssh"], limit=5

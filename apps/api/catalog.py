@@ -160,7 +160,8 @@ def _safe_report(path: Path | None) -> tuple[str | None, dict[str, Any] | None, 
             value = raw_coverage.get(key)
             if isinstance(value, list) and all(isinstance(item, str) for item in value):
                 coverage[key] = list(value)
-        for key in ("incomplete_session_events", "candidates_without_network_comparison"):
+        for key in ("incomplete_session_events", "candidates_without_network_comparison",
+                    "http_status_events", "completed_reset_events", "session_rule_version"):
             value = raw_coverage.get(key)
             if type(value) is int:
                 coverage[key] = value
@@ -201,6 +202,7 @@ class Source:
     adapter: str | None = None
     state: str = "ready"
     error: str | None = None
+    read_only: bool = False
     paths: dict[str, Path | None] = field(default_factory=dict, repr=False, compare=False)
 
     @property
@@ -229,6 +231,7 @@ class Source:
             "coverage": dict(self.coverage) if self.coverage else None,
             "adapter": self.adapter,
             "error": self.error,
+            "read_only": self.read_only,
         }
 
     def signature(self) -> tuple:
@@ -256,6 +259,7 @@ def _ssh_source(source_id: str, run_id: str, label: str, directory: Path) -> Sou
         label=label,
         kind="ssh",
         stages={"raw": False, "normalized": True, "detection": True, "review": True},
+        event_count=_line_count(directory / "ssh-events.jsonl") if (directory / "ssh-events.jsonl").is_file() else None,
         alert_count=_line_count(alerts),
         observation_count=_line_count(observations),
         state="ready",
@@ -341,26 +345,125 @@ def _web_source(run_dir: Path) -> Source:
                   state="unprocessed", paths={})
 
 
+def _shadow_source(
+    shadow_dir: Path,
+    *,
+    run_id: str = "",
+    tenant: str = "",
+    deployment: str = "",
+) -> Source | None:
+    marker = shadow_dir / ".latest-batch"
+    if not marker.is_file():
+        return None
+    try:
+        name = marker.read_text(encoding="utf-8").strip()
+        batches = (shadow_dir / "batches").resolve()
+        batch = (batches / name).resolve()
+        if (not name or not name.startswith("shadow-") or batch.parent != batches
+                or batch.name != name):
+            return None
+        status = json.loads((batch / "shadow-status.json").read_text(encoding="utf-8"))
+        if (not isinstance(status, dict) or status.get("mode") != "shadow"
+                or status.get("batch") != name):
+            return None
+    except (OSError, ValueError):
+        return None
+    alerts = batch / "web-alerts.jsonl"
+    investigations = batch / "web-investigations.jsonl"
+    evidence = batch / "web-evidence.json"
+    observations = batch / "web-observations.jsonl"
+    if not alerts.is_file() or not evidence.is_file():
+        return None
+    status_run = status.get("run_id") if isinstance(status.get("run_id"), str) else ""
+    status_tenant = status.get("tenant_id") if isinstance(status.get("tenant_id"), str) else ""
+    status_deployment = (
+        status.get("deployment_id") if isinstance(status.get("deployment_id"), str) else ""
+    )
+    run_id = status_run or run_id or "local"
+    tenant = status_tenant or tenant
+    deployment = status_deployment or deployment
+    adapter, coverage, event_count = _safe_report(
+        batch / "detection/web-detection-report.json"
+    )
+    status_adapter = status.get("adapter") if isinstance(status.get("adapter"), str) else None
+    adapter = status_adapter or adapter
+    status_events = status.get("events")
+    if event_count is None and type(status_events) is int and status_events >= 0:
+        event_count = status_events
+    if adapter == "enpcs" or run_id.lower().startswith("enpcs-"):
+        lab, lab_label = "enpcs", "ENPCS"
+    else:
+        lab, lab_label = "market-web", "Market web"
+    scope_suffix = f" · {tenant}/{deployment}" if tenant and deployment else ""
+    source_id = (f"shadow:{run_id}:{tenant}:{deployment}"
+                 if tenant and deployment else f"shadow:{run_id}")
+    return Source(
+        source_id=source_id,
+        lab=lab,
+        lab_label=lab_label,
+        run_id=run_id,
+        label=f"Shadow · {lab_label} · {run_id}{scope_suffix}",
+        kind="shadow",
+        stages={"raw": False, "normalized": True, "detection": True, "review": True},
+        alert_count=_line_count(alerts),
+        observation_count=_line_count(observations),
+        event_count=event_count,
+        coverage=coverage,
+        adapter=adapter,
+        state="ready",
+        read_only=True,
+        paths={
+            "alerts": alerts,
+            "observations": observations if observations.is_file() else None,
+            "investigations": investigations if investigations.is_file() else None,
+            "evidence": evidence,
+        },
+    )
+
+
 def discover_sources(root: Path | str) -> list[Source]:
     root = Path(root)
     sources: list[Source] = []
+    seen: set[str] = set()
+
+    def add(source: Source | None) -> None:
+        if source is not None and source.source_id not in seen:
+            seen.add(source.source_id)
+            sources.append(source)
+
     sample = _ssh_source("ssh:samples", "samples", "SSH sample", root / "samples/ssh/normalized")
-    if sample is not None:
-        sources.append(sample)
+    add(sample)
     ssh_runs = root / "local/ssh/runs"
     if ssh_runs.is_dir():
         for run_dir in sorted(path for path in ssh_runs.iterdir() if path.is_dir()):
-            source = _ssh_source(
+            add(_ssh_source(
                 f"ssh:{run_dir.name}", run_dir.name, f"SSH · {run_dir.name}",
                 run_dir / "normalized",
-            )
-            if source is not None:
-                sources.append(source)
+            ))
     web_runs = root / "local/web/runs"
     if web_runs.is_dir():
         for run_dir in sorted(path for path in web_runs.iterdir()
                               if path.is_dir() and not path.name.startswith(".")):
-            sources.append(_web_source(run_dir))
+            add(_web_source(run_dir))
+            live_dir = run_dir / "live"
+            if live_dir.is_dir():
+                for tenant_dir in sorted(
+                    path for path in live_dir.iterdir()
+                    if path.is_dir() and not path.name.startswith(".")
+                ):
+                    for deployment_dir in sorted(
+                        path for path in tenant_dir.iterdir()
+                        if path.is_dir() and not path.name.startswith(".")
+                    ):
+                        add(_shadow_source(
+                            deployment_dir / "shadow",
+                            run_id=run_dir.name,
+                            tenant=tenant_dir.name,
+                            deployment=deployment_dir.name,
+                        ))
+    configured_shadow = root / "local/web/shadow"
+    if configured_shadow.is_dir():
+        add(_shadow_source(configured_shadow))
     return sources
 
 
@@ -434,4 +537,5 @@ def summary_for_single_batch(data: tuple[dict, dict, dict, dict], status: dict[s
         "coverage": None,
         "adapter": None,
         "error": "The review batch could not be loaded." if status.get("state") == "error" else None,
+        "read_only": status.get("mode") == "shadow",
     }

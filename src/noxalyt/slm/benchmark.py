@@ -225,9 +225,9 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
     if len({case["id"] for case in selected}) != len(selected):
         raise ValueError("Case IDs must be unique within a split.")
     projection = manifest.get("projection", "default")
-    if projection not in {"default", "web-audit-v1"}:
+    if projection not in {"default", "web-audit-v1", "web-audit-v2"}:
         raise ValueError("Unknown investigation evidence projection.")
-    if projection == "web-audit-v1" and "rules" in models:
+    if projection in {"web-audit-v1", "web-audit-v2"} and "rules" in models:
         raise ValueError("The pilot rules baseline does not cover these web audit scenarios.")
     output.mkdir(parents=True, exist_ok=True)
     # Build each packet once so every model sees the same evidence. For example,
@@ -238,8 +238,19 @@ def run_benchmark(manifest_path, labels_path, output, models, client, split="pil
         evidence = json.loads((ROOT / case["evidence_index"]).read_text())
         # Some pilot cases deliberately withhold a referenced record.
         available = {key: value for key, value in evidence.items() if key not in case.get("omit", [])}
-        packet = build_packet(case["evidence_ids"], available, ROOT, web_audit=projection == "web-audit-v1")
-        if projection == "web-audit-v1" and packet["unavailable_evidence_count"]:
+        alert_priority = {
+            key: case[key]
+            for key in ("anchor_event_id", "trigger_event_id", "priority_event_ids")
+            if key in case
+        }
+        packet = build_packet(
+            case["evidence_ids"], available, ROOT,
+            web_audit=projection == "web-audit-v1",
+            projection=projection if projection != "default" else None,
+            priority_ids=case.get("priority_event_ids"),
+            alert=alert_priority or None,
+        )
+        if projection in {"web-audit-v1", "web-audit-v2"} and packet["unavailable_evidence_count"]:
             raise ValueError(f"Unavailable observations in {case['id']}.")
         packets.append((case, packet))
     # Record the dataset and Git revision so the report can be traced back.

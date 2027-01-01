@@ -2,32 +2,32 @@
   "average_provenance_coverage": 1.0,
   "by_mode": {
     "graph": {
-      "average_latency_ms": 17.695,
+      "average_latency_ms": 67.747,
+      "average_provenance_coverage": 1.0,
+      "cases": 6,
+      "passed": 6,
+      "total_backend_calls": 6
+    },
+    "hybrid": {
+      "average_latency_ms": 9.984,
       "average_provenance_coverage": 1.0,
       "cases": 5,
       "passed": 5,
-      "total_backend_calls": 5
-    },
-    "hybrid": {
-      "average_latency_ms": 5.705,
-      "average_provenance_coverage": 1.0,
-      "cases": 4,
-      "passed": 4,
-      "total_backend_calls": 7
+      "total_backend_calls": 9
     },
     "none": {
-      "average_latency_ms": 0.026,
+      "average_latency_ms": 0.029,
       "average_provenance_coverage": 1.0,
       "cases": 1,
       "passed": 1,
       "total_backend_calls": 1
     },
     "vector": {
-      "average_latency_ms": 3.911,
+      "average_latency_ms": 5.864,
       "average_provenance_coverage": 1.0,
-      "cases": 6,
-      "passed": 6,
-      "total_backend_calls": 6
+      "cases": 24,
+      "passed": 24,
+      "total_backend_calls": 24
     }
   },
   "cases": [
@@ -50,7 +50,7 @@
       "document_ids": [],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 0.026,
+      "latency_ms": 0.029,
       "limit": 3,
       "limit_respected": true,
       "mode": "none",
@@ -90,19 +90,20 @@
       },
       "document_ids": [
         "runbook-ssh-bruteforce-triage",
+        "mitre-attack-t1021-004-ssh-remote-services",
         "threat-intel-safe-ssh-pattern"
       ],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 4.771,
+      "latency_ms": 6.634,
       "limit": 3,
       "limit_respected": true,
       "mode": "vector",
-      "passage_count": 2,
+      "passage_count": 3,
       "passed": true,
       "provenance_coverage": {
         "cited_facts": 0,
-        "cited_passages": 2,
+        "cited_passages": 3,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
         "passage_coverage": 1.0
@@ -133,12 +134,12 @@
       },
       "document_ids": [
         "runbook-web-request-triage",
-        "cwe-89-sql-injection",
-        "mitre-attack-t1190-public-app-exploit"
+        "runbook-web-access-control-triage",
+        "cwe-352-cross-site-request-forgery"
       ],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 4.557,
+      "latency_ms": 6.775,
       "limit": 3,
       "limit_respected": true,
       "mode": "vector",
@@ -177,12 +178,12 @@
       },
       "document_ids": [
         "cwe-89-sql-injection",
-        "runbook-web-request-triage",
-        "cwe-22-path-traversal"
+        "owasp-top10-a03-injection",
+        "cwe-79-cross-site-scripting"
       ],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 4.01,
+      "latency_ms": 6.565,
       "limit": 3,
       "limit_respected": true,
       "mode": "vector",
@@ -195,7 +196,7 @@
         "overall": 1.0,
         "passage_coverage": 1.0
       },
-      "query": "SQL injection database handling do not store raw query text",
+      "query": "CWE-89 SQL injection improper neutralisation special elements SQL command",
       "scopes": [
         "web"
       ]
@@ -220,19 +221,21 @@
         "top_document_ids": true
       },
       "document_ids": [
-        "cve-2021-44228-log4j2"
+        "cve-2021-44228-log4j2",
+        "cve-2024-6387-openssh-regresshion",
+        "cve-2026-137663-nginx-body-discard-uaf"
       ],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 5.483,
+      "latency_ms": 7.273,
       "limit": 3,
       "limit_respected": true,
       "mode": "vector",
-      "passage_count": 1,
+      "passage_count": 3,
       "passed": true,
       "provenance_coverage": {
         "cited_facts": 0,
-        "cited_passages": 1,
+        "cited_passages": 3,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
         "passage_coverage": 1.0
@@ -262,19 +265,21 @@
       },
       "document_ids": [],
       "fact_objects": [
-        "CWE-287",
-        "T1078",
-        "T1110"
+        "CVE-2024-6387",
+        "CWE-307",
+        "T1110",
+        "owasp-top10-a07-auth-failures",
+        "runbook-web-auth-triage"
       ],
-      "graph_fact_count": 3,
-      "latency_ms": 77.159,
+      "graph_fact_count": 5,
+      "latency_ms": 362.898,
       "limit": 5,
       "limit_respected": true,
       "mode": "graph",
       "passage_count": 0,
       "passed": true,
       "provenance_coverage": {
-        "cited_facts": 3,
+        "cited_facts": 5,
         "cited_passages": 0,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
@@ -304,19 +309,21 @@
       },
       "document_ids": [],
       "fact_objects": [
-        "CWE-22",
+        "CWE-352",
+        "CWE-918",
         "T1190",
+        "runbook-web-business-logic-triage",
         "runbook-web-request-triage"
       ],
-      "graph_fact_count": 3,
-      "latency_ms": 3.577,
+      "graph_fact_count": 5,
+      "latency_ms": 17.133,
       "limit": 5,
       "limit_respected": true,
       "mode": "graph",
       "passage_count": 0,
       "passed": true,
       "provenance_coverage": {
-        "cited_facts": 3,
+        "cited_facts": 5,
         "cited_passages": 0,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
@@ -346,17 +353,21 @@
       },
       "document_ids": [],
       "fact_objects": [
-        "CWE-22"
+        "CVE-2026-141132",
+        "CWE-1321",
+        "CWE-22",
+        "CWE-73",
+        "runbook-web-ssrf-triage"
       ],
-      "graph_fact_count": 1,
-      "latency_ms": 2.976,
+      "graph_fact_count": 5,
+      "latency_ms": 9.99,
       "limit": 5,
       "limit_respected": true,
       "mode": "graph",
       "passage_count": 0,
       "passed": true,
       "provenance_coverage": {
-        "cited_facts": 1,
+        "cited_facts": 5,
         "cited_passages": 0,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
@@ -386,18 +397,21 @@
       },
       "document_ids": [],
       "fact_objects": [
+        "CVE-2024-6387",
+        "CWE-307",
+        "T1021.004",
         "runbook-ssh-bruteforce-triage",
         "threat-intel-safe-ssh-pattern"
       ],
-      "graph_fact_count": 2,
-      "latency_ms": 2.086,
+      "graph_fact_count": 5,
+      "latency_ms": 5.848,
       "limit": 5,
       "limit_respected": true,
       "mode": "graph",
       "passage_count": 0,
       "passed": true,
       "provenance_coverage": {
-        "cited_facts": 2,
+        "cited_facts": 5,
         "cited_passages": 0,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
@@ -434,22 +448,24 @@
       },
       "document_ids": [
         "runbook-ssh-bruteforce-triage",
+        "mitre-attack-t1021-004-ssh-remote-services",
         "threat-intel-safe-ssh-pattern"
       ],
       "fact_objects": [
+        "T1021.004",
         "runbook-ssh-bruteforce-triage",
         "threat-intel-safe-ssh-pattern"
       ],
-      "graph_fact_count": 2,
-      "latency_ms": 8.281,
+      "graph_fact_count": 3,
+      "latency_ms": 11.405,
       "limit": 3,
       "limit_respected": true,
       "mode": "hybrid",
-      "passage_count": 2,
+      "passage_count": 3,
       "passed": true,
       "provenance_coverage": {
-        "cited_facts": 2,
-        "cited_passages": 2,
+        "cited_facts": 3,
+        "cited_passages": 3,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
         "passage_coverage": 1.0
@@ -485,24 +501,26 @@
       },
       "document_ids": [
         "mitre-attack-t1110-brute-force",
+        "owasp-top10-a07-auth-failures",
         "cwe-287-improper-authentication",
         "mitre-attack-t1078-valid-accounts"
       ],
       "fact_objects": [
-        "CWE-287",
-        "T1078",
-        "T1110"
+        "CWE-307",
+        "CWE-640",
+        "T1110",
+        "owasp-top10-a07-auth-failures"
       ],
-      "graph_fact_count": 3,
-      "latency_ms": 7.986,
+      "graph_fact_count": 4,
+      "latency_ms": 21.759,
       "limit": 4,
       "limit_respected": true,
       "mode": "hybrid",
-      "passage_count": 3,
+      "passage_count": 4,
       "passed": true,
       "provenance_coverage": {
-        "cited_facts": 3,
-        "cited_passages": 3,
+        "cited_facts": 4,
+        "cited_passages": 4,
         "graph_fact_coverage": 1.0,
         "overall": 1.0,
         "passage_coverage": 1.0
@@ -531,7 +549,7 @@
       "document_ids": [],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 4.624,
+      "latency_ms": 5.977,
       "limit": 5,
       "limit_respected": true,
       "mode": "vector",
@@ -567,7 +585,7 @@
       "document_ids": [],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 2.678,
+      "latency_ms": 5.342,
       "limit": 5,
       "limit_respected": true,
       "mode": "graph",
@@ -607,7 +625,7 @@
       "document_ids": [],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 6.541,
+      "latency_ms": 9.263,
       "limit": 5,
       "limit_respected": true,
       "mode": "hybrid",
@@ -643,7 +661,7 @@
       "document_ids": [],
       "fact_objects": [],
       "graph_fact_count": 0,
-      "latency_ms": 0.021,
+      "latency_ms": 0.026,
       "limit": 0,
       "limit_respected": true,
       "mode": "vector",
@@ -696,29 +714,891 @@
       "scopes": [
         "ssh"
       ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-jwt-triage",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [
+        "cwe-347-improper-signature-verification",
+        "cve-2026-32597-pyjwt-crit-header",
+        "cve-2026-48523-pyjwt-jwk-alg-bypass"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 6.411,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "JWT verification algorithm confusion signature rejection critical headers",
+      "scopes": [
+        "jwt"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-xss-triage",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-79-cross-site-scripting",
+        "runbook-web-xss-triage",
+        "owasp-top10-a03-injection"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.504,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "stored cross-site scripting script markup browser data receipt moderation",
+      "scopes": [
+        "xss"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-csrf-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-352-cross-site-request-forgery",
+        "owasp-csrf-prevention-cheat-sheet",
+        "mitre-attack-t1098-account-manipulation"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.414,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "cross-site request forgery state change permission grant CSRF token",
+      "scopes": [
+        "csrf"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-ssrf-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "owasp-top10-a10-ssrf",
+        "cwe-918-server-side-request-forgery",
+        "runbook-web-ssrf-triage"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.395,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "server-side request forgery internal destination loopback private target scope",
+      "scopes": [
+        "ssrf"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-access-control-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "runbook-web-access-control-triage",
+        "owasp-top10-a01-broken-access-control",
+        "cwe-639-idor"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.074,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "broken access control object owner authorization privileged access missing authorization",
+      "scopes": [
+        "access-control"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-prototype-pollution-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-1321-prototype-pollution",
+        "owasp-prototype-pollution-prevention-cheat-sheet",
+        "runbook-web-business-logic-triage"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.975,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "prototype pollution client configuration override dangerous object keys",
+      "scopes": [
+        "prototype"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-race-condition-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-362-race-condition",
+        "runbook-web-business-logic-triage"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.818,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 2,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 2,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "concurrent purchase balance anomaly race condition delayed processing",
+      "scopes": [
+        "race"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-file-access-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "runbook-file-access-triage",
+        "cwe-22-path-traversal",
+        "cwe-73-external-control-of-file-path"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.914,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "path traversal file write escaped scope restricted directory",
+      "scopes": [
+        "filesystem"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-password-reset-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-384-session-fixation",
+        "owasp-forgot-password-cheat-sheet",
+        "cwe-640-weak-password-recovery"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.826,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "password reset recovery token client change session rotation",
+      "scopes": [
+        "session"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-brute-force-auth-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-307-excessive-authentication-attempts",
+        "mitre-attack-t1110-brute-force",
+        "owasp-top10-a07-auth-failures"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 4.875,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "repeated failed authentication attempts rate limiting lockout",
+      "scopes": [
+        "auth"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-cve-pyjwt",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cve-2022-29217-pyjwt-key-confusion",
+        "cve-2026-48526-pyjwt-jwk-hmac",
+        "cve-2026-102268-pyjwt-pem-bypass"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 6.129,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "PyJWT public key accepted as HMAC secret algorithm confusion upgrade 2.15.1",
+      "scopes": [
+        "jwt"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-cve-flask",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "cve-2026-27205-flask-vary-cookie",
+        "owasp-session-management-cheat-sheet",
+        "runbook-web-auth-triage"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.762,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "Flask session response missing Vary Cookie header cache poisoning 3.1.3",
+      "scopes": [
+        "session"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-cve-cryptography",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cve-2026-34073-cryptography-dns-constraints",
+        "cve-2026-69247-cryptography-pkcs7-oracle",
+        "cve-2026-26007-cryptography-sect-subgroup"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 7.276,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "cryptography PKCS7 decryption oracle SECT curve subgroup DNS name constraints",
+      "scopes": [
+        "dependencies"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-cve-openssh",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cve-2024-6387-openssh-regresshion",
+        "cve-2025-26465-openssh-hostkeydns",
+        "cve-2025-26466-openssh-ping-dos"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 8.214,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "OpenSSH regreSSHion signal handler race 9.8p1 VerifyHostKeyDNS 9.9p2",
+      "scopes": [
+        "ssh"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-cve-nginx",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cve-2026-141132-nginx-underscores-headers",
+        "cve-2026-141138-nginx-mp4-module",
+        "cve-2026-27654-nginx-dav-module"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 8.504,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "NGINX buffer overflow underscores_in_headers FastCGI mp4 module use-after-free request body",
+      "scopes": [
+        "dependencies"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-cve-jwt-libraries",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cve-2024-37568-authlib-alg-confusion",
+        "cve-2026-102268-pyjwt-pem-bypass",
+        "cve-2022-29217-pyjwt-key-confusion"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 7.182,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "python-jose Authlib algorithm confusion asymmetric public key JWT decode",
+      "scopes": [
+        "dependencies"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-dependency-triage",
+      "checks": {
+        "any_document_ids": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "runbook-dependency-vulnerability-triage",
+        "cve-2026-161266-openssh-gssapi-oid",
+        "cve-2021-44228-log4j2"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 5.928,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "dependency vulnerability affected version backports reachability upgrade validation",
+      "scopes": [
+        "dependencies"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "graph-jwt",
+      "checks": {
+        "any_fact_objects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "min_graph_facts": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "summary_status": true
+      },
+      "document_ids": [],
+      "fact_objects": [
+        "CVE-2022-29217",
+        "CVE-2026-102268",
+        "CVE-2026-102271",
+        "CVE-2024-37568",
+        "CWE-347"
+      ],
+      "graph_fact_count": 5,
+      "latency_ms": 5.272,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "graph",
+      "passage_count": 0,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 5,
+        "cited_passages": 0,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "JWT verification algorithm confusion signature rejection",
+      "scopes": [
+        "jwt"
+      ]
+    },
+    {
+      "backend_calls": 2,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        },
+        {
+          "backend": "neo4j-knowledge-graph",
+          "status": "ok"
+        }
+      ],
+      "case_id": "hybrid-prototype-pollution",
+      "checks": {
+        "any_document_ids": true,
+        "any_fact_objects": true,
+        "limit_respected": true,
+        "max_graph_facts": true,
+        "max_passages": true,
+        "min_graph_facts": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true
+      },
+      "document_ids": [
+        "cwe-1321-prototype-pollution",
+        "owasp-prototype-pollution-prevention-cheat-sheet",
+        "runbook-web-business-logic-triage"
+      ],
+      "fact_objects": [
+        "CWE-1321",
+        "owasp-prototype-pollution-prevention-cheat-sheet",
+        "runbook-web-business-logic-triage"
+      ],
+      "graph_fact_count": 3,
+      "latency_ms": 7.48,
+      "limit": 3,
+      "limit_respected": true,
+      "mode": "hybrid",
+      "passage_count": 3,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 3,
+        "cited_passages": 3,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "prototype pollution client configuration override dangerous object keys",
+      "scopes": [
+        "prototype"
+      ]
+    },
+    {
+      "backend_calls": 1,
+      "backend_statuses": [
+        {
+          "backend": "vector-index",
+          "status": "ok"
+        }
+      ],
+      "case_id": "vector-injection-triage",
+      "checks": {
+        "any_document_ids": true,
+        "expected_backend": true,
+        "limit_respected": true,
+        "max_passages": true,
+        "min_passages": true,
+        "no_results": true,
+        "provenance_complete": true,
+        "top_document_ids": true
+      },
+      "document_ids": [
+        "runbook-web-injection-triage",
+        "owasp-top10-a03-injection",
+        "cwe-73-external-control-of-file-path",
+        "cwe-89-sql-injection",
+        "runbook-file-access-triage"
+      ],
+      "fact_objects": [],
+      "graph_fact_count": 0,
+      "latency_ms": 6.291,
+      "limit": 5,
+      "limit_respected": true,
+      "mode": "vector",
+      "passage_count": 5,
+      "passed": true,
+      "provenance_coverage": {
+        "cited_facts": 0,
+        "cited_passages": 5,
+        "graph_fact_coverage": 1.0,
+        "overall": 1.0,
+        "passage_coverage": 1.0
+      },
+      "query": "SQL injection database handling do not store raw query text",
+      "scopes": [
+        "web"
+      ]
     }
   ],
   "embedding_model": "BAAI/bge-small-en-v1.5",
   "failed_cases": 0,
-  "generated_at": "2026-12-25T14:33:17.959454+00:00",
+  "generated_at": "2027-01-01T19:30:23.583774+00:00",
   "graph_backend": "neo4j",
   "index_metadata": {
-    "built_at": "2026-12-25T14:33:17.641008+00:00",
-    "chunk_count": 10,
+    "built_at": "2027-01-01T19:30:19.558986+00:00",
+    "chunk_count": 68,
     "chunking_version": "knowledge-chunk-v1",
-    "document_count": 10,
-    "embedding_bytes": "15360",
+    "document_count": 68,
+    "embedding_bytes": "104448",
     "embedding_dimension": 384,
     "embedding_model": "BAAI/bge-small-en-v1.5",
     "embedding_version": "1",
-    "index_checksum": "dc8e60bf1d55bb32cb15c1677dfb73120d906ca3d37eb7c0abdd359a67796d4e",
+    "index_checksum": "688a96a460cc6e0709ea55e8dfe212f258a49e0420f0979171d82f5afd01837f",
     "index_version": "knowledge-index-v1",
-    "ingestion_run_id": "ingest-0b46b995c8fedb7f",
+    "ingestion_run_id": "ingest-e2d08bb7eec09587",
     "schema_version": "1",
-    "source_snapshot_sha256": "0b46b995c8fedb7f3c83a06ea24da479fec5017767c01548baf8061620cfabba"
+    "source_snapshot_sha256": "e2d08bb7eec09587dcbc3c1b7906e0cf480e6fbe936db0916934e81054fc8586"
   },
   "pass_rate": 1.0,
-  "passed_cases": 16,
+  "passed_cases": 36,
   "suite": "retrieval-development-v1",
-  "total_cases": 16
+  "total_cases": 36
 }

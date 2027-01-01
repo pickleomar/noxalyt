@@ -21,6 +21,7 @@ class RetrievalRequest:
     case_id: str | None = None
     mode: RetrievalMode = "hybrid"
     limit: int = 5
+    scopes: list[str] | None = None
 
 
 #One returned knowledge passage: ID, text, source ID/version, optional score, and related evidence IDs if any.

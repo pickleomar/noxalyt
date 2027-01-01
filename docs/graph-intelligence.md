@@ -164,17 +164,21 @@ privilege metadata requirements, undated lateral-movement gaps, deterministic
 finding lookup/not-found behavior, API validation, auth enforcement, and graph
 unavailability handling.
 
-Local full-suite results: core suite 174 tests OK (`skipped=2`), API suite 45
+Local full-suite results: core suite 203 tests OK (`skipped=2`), API suite 45
 tests OK, focused graph explorer + intelligence + knowledge API suite 22 tests
 OK; focused state/catalog/serving/config suite 19 tests OK.
 
 ## 7. Scope limits
 
-- Current telemetry projection does not emit role/privilege changes, DNS
-  resolutions, process events, or multi-host authentication evidence.
+- Current telemetry projection emits Role/Privilege only from validated
+  normalized token/section fields and Domain/Process only from genuine explicit
+  DNS resolver/endpoint telemetry; it never infers DNS from HTTP fetch targets.
   `sec.privilege_escalation`, `sec.cross_domain_dns`, `sec.lateral_movement`,
-  and `sec.cross_boundary_entity` therefore depend on future allow-listed
-  projection inputs and currently report gaps/no-match on the bundled sample.
+  and `sec.cross_boundary_entity` therefore still report gaps/no-match when
+  those allow-listed inputs are absent, as on the bundled sample. Fresh
+  captures are required for newly instrumented fields; archived raw logs are
+  never edited. Multi-host authentication evidence remains limited to explicit
+  normalized events.
 - `sec.credential_reuse` observes identity spread only; it does not prove
   credential theft or compare secrets.
 - Structural findings describe graph shape and require analyst interpretation;

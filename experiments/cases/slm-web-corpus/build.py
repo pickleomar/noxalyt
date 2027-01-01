@@ -34,9 +34,11 @@ SCENARIOS = {
 GAP_SCENARIOS = {"path-traversal", "csrf-grant"}
 
 
-def build(output):
+def build(output, projection="web-audit-v1"):
+    if projection not in {"web-audit-v1", "web-audit-v2"}:
+        raise ValueError("unsupported web corpus projection")
     annotations = json.loads((HERE / "annotations.json").read_text())["captures"]
-    manifest = {"projection": "web-audit-v1", "cases": []}
+    manifest = {"projection": projection, "cases": []}
     labels = {}
 
     for run, selection in annotations.items():
@@ -73,8 +75,10 @@ def build(output):
                 item for event_id, row in records
                 for item in [event_id, *proxy.get(row.get("request_id"), [])]
             ))
-            packet = build_packet(ids, evidence, ROOT, web_audit=True)
-            if len(packet["events"]) != len(ids) or packet["unavailable_evidence_count"]:
+            packet = build_packet(ids, evidence, ROOT, projection=projection)
+            if packet["unavailable_evidence_count"] or (
+                projection == "web-audit-v1" and len(packet["events"]) != len(ids)
+            ):
                 raise ValueError(f"Incomplete evidence packet for {run}/{name}.")
             case_id = f"{run}-{name}"
             manifest["cases"].append({
@@ -123,5 +127,7 @@ def build(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "data/local/slm-web-corpus")
+    parser.add_argument("--projection", choices=["web-audit-v1", "web-audit-v2"],
+                        default="web-audit-v1")
     args = parser.parse_args()
-    build(args.output_dir)
+    build(args.output_dir, args.projection)

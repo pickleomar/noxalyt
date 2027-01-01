@@ -10,7 +10,7 @@ Phase 2 keeps the logical stores separate:
 | Logical store | Location | Purpose |
 |---|---|---|
 | Operational evidence/case state | existing `data/local/cases.sqlite3` and saved batches | Evidence IDs, cases, workflow state, audit records |
-| Approved knowledge snapshots | tracked `data/knowledge/sources/` | Reviewed runbooks, MITRE ATT&CK subset, CWE/CVE subset, safe threat-intel fixture |
+| Approved knowledge snapshots | tracked `data/knowledge/sources/` | Reviewed runbooks, MITRE ATT&CK, CWE, OWASP, CVE/advisory subsets, safe threat-intel fixture |
 | Vector index | ignored `data/local/knowledge/index.sqlite3` | Chunk text, metadata, provenance, float32 embeddings |
 | Knowledge graph | local Neo4j Compose in `deploy/knowledge/` | Approved reference facts and allow-listed observed entities |
 | Experiment/evaluation records | tracked `experiments/cases/retrieval/` | Synthetic development cases and recorded results |
@@ -37,8 +37,9 @@ Implemented in `src/noxalyt/knowledge/`:
 - `ingest.py` — `build_corpus()` / `ingest_directory()` with source-snapshot
   hashing and manifest provenance.
 
-The tracked corpus contains 10 approved documents and produces 10 chunks with
-zero redactions. Details are in
+The tracked corpus contains 68 approved documents and produces 68 chunks with
+zero redactions (10 runbooks, 6 ATT&CK techniques, 15 CWEs, 9 OWASP guidance
+documents, 27 CVE/advisory documents, and 1 safe threat-intel fixture). Details are in
 [`docs/phase-2-knowledge-ingestion.md`](phase-2-knowledge-ingestion.md) and
 `data/knowledge/README.md`.
 
@@ -109,7 +110,7 @@ See `deploy/knowledge/README.md` for details.
 - `InMemoryKnowledgeGraph` — deterministic adapter used by unit/retrieval tests
   and the memory evaluation backend.
 - Schema: `Document`, `Chunk`, typed reference entities (`Technique`,
-  `Weakness`, `Vulnerability`, `Runbook`, `ThreatIntel`), and
+  `Weakness`, `Vulnerability`, `Runbook`, `ThreatIntel`, `Guidance`), and
   `ObservedEntity` nodes with `Host`, `User`, `IP`, `Alert`, or `Evidence`
   labels.
 - Every reference relationship (`DESCRIBES`, `REFERENCES`, `HAS_CHUNK`) and
@@ -119,9 +120,9 @@ See `deploy/knowledge/README.md` for details.
 - Observed entities/relationships are allow-listed, require non-empty evidence
   IDs, reject secret-like text, and reject model-hypothesis kinds/types. They
   are scoped by `case_id` and kept separate from approved reference knowledge.
-- Graph queries extract safe query terms, apply allowed-scope filters, support
-  case-scoped observed facts, return `GraphFact` records with provenance, and
-  cap results at `max_limit`.
+- Graph queries extract safe query terms, apply allowed-scope filters, rank
+  reference and observed facts by bounded safe-term relevance, return
+  `GraphFact` records with provenance, and cap results at `max_limit`.
 
 ## 4. Real four-mode retrieval service
 
@@ -145,6 +146,11 @@ Retrieval behavior and safeguards:
   explicit status/provenance rather than fabricated results.
 - Backend failures are reported with sanitized `status: error` and
   `error_type` only.
+- `RetrievalRequest` accepts optional bounded `scopes`. Workflow RAG and graph
+  nodes derive fixed topic queries and scope filters from allow-listed safe
+  evidence event kinds (or safe rule metadata) through
+  `src/noxalyt/knowledge/retrieval_plan.py`; raw evidence fields, payloads, and
+  case identifiers are never embedded in the query.
 - `src/noxalyt/retrieval/factory.py` builds the local service from environment
   settings. `apps/api/main.py` accepts an injected retrieval service and uses
   the local factory only when `NOXALYT_RETRIEVAL_BACKEND=local`; otherwise the
@@ -166,10 +172,10 @@ Environment variables for the local backend:
 
 ### Development retrieval evaluation
 
-`experiments/cases/retrieval/cases.json` contains 16 safe synthetic development
+`experiments/cases/retrieval/cases.json` contains 36 safe synthetic development
 cases covering all four modes, scope filtering, unavailable-scope no-result
 behavior, zero limit, empty query, expected documents/facts, limit accounting,
-and provenance coverage. The evaluator is
+provenance coverage, and the curated CWE/OWASP/ATT&CK/CVE/runbook topics. The evaluator is
 `src/noxalyt/knowledge/retrieval_eval.py`; it is not a held-out benchmark and
 does not compare ENPCS or Market-lab scores.
 
@@ -177,17 +183,17 @@ Recorded real run (`RESULTS.md` / `results.json`):
 
 - Embedding: `BAAI/bge-small-en-v1.5` (384 dimensions, cached/offline run)
 - Graph: real local Neo4j (`neo4j-knowledge-graph`)
-- Index: 10 documents, 10 chunks, schema `1`, index version
+- Index: 68 documents, 68 chunks, schema `1`, index version
   `knowledge-index-v1`, embedding version `1`
-- Result: **16/16 cases passed**, average provenance/citation coverage
+- Result: **36/36 cases passed**, average provenance/citation coverage
   **1.000**
 
 | Mode | Cases | Passed | Avg latency (ms) | Avg provenance coverage | Backend calls |
 |---|---:|---:|---:|---:|---:|
-| `none` | 1 | 1 | 0.026 | 1.000 | 1 |
-| `vector` | 6 | 6 | 3.911 | 1.000 | 6 |
-| `graph` | 5 | 5 | 17.695 | 1.000 | 5 |
-| `hybrid` | 4 | 4 | 5.705 | 1.000 | 7 |
+| `none` | 1 | 1 | 0.029 | 1.000 | 1 |
+| `vector` | 24 | 24 | 5.864 | 1.000 | 24 |
+| `graph` | 6 | 6 | 67.747 | 1.000 | 6 |
+| `hybrid` | 5 | 5 | 9.984 | 1.000 | 9 |
 
 Latency includes local embedding plus local index/graph lookup on this machine;
 it is not model-inference latency. The first graph query includes connection
@@ -244,12 +250,12 @@ PYTHONPATH=src .venv/bin/python -m noxalyt.knowledge.retrieval_eval \
 ```
 
 
-- Core suite: **94 tests OK** (2 optional integration tests skipped without
+- Core suite: **203 tests OK** (2 optional integration tests skipped without
   env vars).
-- Analyst API suite: **11 tests OK**.
+- Analyst API suite: **45 tests OK**.
 - Optional FastEmbed integration: **1 test OK**.
 - Optional Neo4j integration: **1 test OK** (Neo4j 5.26.35 community).
-- Retrieval evaluation: **16/16 passed**, provenance coverage **1.000**.
+- Retrieval evaluation: **36/36 passed**, provenance coverage **1.000**.
 - Local factory smoke (real FastEmbed + real Neo4j, cached/offline): all four
   modes returned expected statuses (`none`, `vector`, `graph`, `hybrid`).
 

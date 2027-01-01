@@ -40,7 +40,8 @@ The local development defaults match the repository's Neo4j container.
 
 Reference ingestion keeps the existing corpus model: `Document` nodes plus
 allow-listed reference entity labels `Runbook`, `Technique`, `Weakness`,
-`Vulnerability`, and `ThreatIntel`. Reference relationships include
+`Vulnerability`, `ThreatIntel`, and `Guidance` (OWASP guidance). Reference
+relationships include
 `DESCRIBES`, `REFERENCES`, and `HAS_CHUNK`. Explorer snapshots exclude `Chunk`
 nodes and `HAS_CHUNK` edges so exploration focuses on reference entities and
 documents rather than retrieval chunks.
@@ -102,18 +103,30 @@ Options also include `--neo4j-uri`, `--neo4j-user`, `--neo4j-password`, and
 
 Current projection coverage from normalized telemetry:
 
-- entities: `Account` (`account:`), `Host` (`host:`), `IP` (`ip:`);
+- entities: `Account` (`account:`), `Host` (`host:`), `IP` (`ip:`),
+  `Role` (`role:`), `Privilege` (`privilege:`), `Domain` (`domain:`), and
+  `Process` (`process:`);
 - relationships: `CONNECTED_TO`, `AUTHENTICATED_ON`, `AUTHENTICATED_AS`, and
   `FAILED_AUTHENTICATION` from SSH/web authentication fields and outcomes;
+  `ASSIGNED_ROLE`/`GRANTS` from validated `token_role`/`role` and explicit
+  section/privilege events; and `COMMUNICATED_WITH`/`RESOLVED_TO`/`EXECUTED`/
+  `OBSERVED_ON`/`SPAWNED` from genuine normalized DNS resolver and process
+  telemetry;
 - provenance: normalized event IDs, raw source references, UTC first/last seen,
   service/event-type/outcome properties, and event counts.
 
-The projector skips events without valid evidence IDs and never copies raw log
-lines, payload bodies, credentials, or tokens. Schema supports additional
-labels and relationship types for future allow-listed projectors, but the
-current normalized SSH/web projector does not yet emit role assignment, role
-grant, DNS resolution, process-spawn, or multi-host evidence. Those gaps are
-reported honestly by Graph Intelligence rather than filled synthetically.
+Role and privilege values are regex-validated and only validated allow-listed
+JWT algorithm metadata (`token_alg`, `expected_alg`, `alg_mismatch`) is copied
+to Role properties. DNS answers are projected only from explicit DNS events
+and bounded to 16 IP answers per event; HTTP `fetch_request.target_host` is
+never treated as DNS telemetry. Process paths are reduced to a safe process
+name with optional PID. The projector skips events without valid evidence IDs
+and never copies raw log lines, payload bodies, credentials, tokens, SQL, file
+contents, or flags. When explicit DNS/process or role/privilege telemetry is
+absent, Graph Intelligence reports the gap honestly rather than filling it
+synthetically; fresh captures are required for newly instrumented fields, and
+archived raw logs are never edited. Multi-host evidence remains limited to
+what explicit events establish.
 
 ## 4. Read-only API
 
@@ -230,7 +243,7 @@ on fixture events, stable graph snapshot fallback, viewer auth, API validation,
 table fallback, and Graph Intelligence relationship deep links against the
 local sample observed capture.
 
-Local full-suite results: core suite 174 tests OK (`skipped=2`), API suite 45
+Local full-suite results: core suite 203 tests OK (`skipped=2`), API suite 45
 tests OK, focused graph explorer + intelligence + knowledge API suite 22 tests
 OK; focused state/catalog/serving/config suite 19 tests OK.
 
@@ -238,10 +251,13 @@ OK; focused state/catalog/serving/config suite 19 tests OK.
 
 - Neo4j Community supports one database; the local volume holds both reference
   knowledge and the observed sample projection `capture:ssh-samples`.
-- Observed projection currently emits `Account`, `Host`, and `IP` entities and
-  the authentication/connection relationships listed above. It does not yet
-  project roles, privileges, processes, DNS resolutions, or evidence across
-  multiple hosts.
+- Observed projection emits `Account`, `Host`, `IP`, `Role`, `Privilege`,
+  `Domain`, and `Process` entities with the relationships listed above, but
+  Role/Privilege and DNS/Process require explicit allow-listed normalized
+  telemetry. The bundled sample has limited observed entities, so Graph
+  Intelligence still reports gaps/no-match rather than inferring values from
+  HTTP fetch targets or adding synthetic evidence. Multi-host evidence remains
+  limited to explicit normalized events.
 - The API is read-only. Projection and corpus ingestion are operator CLI
   commands; there is no browser write path for graph content.
 - The explorer reads bounded snapshots, not arbitrary unbounded Cypher. Very

@@ -9,9 +9,15 @@ ignored `data/local/knowledge/`, not here.
 - `runbooks/` — project-authored SOC triage runbooks in Markdown with JSON
   front matter.
 - `mitre-attack/` — a small curated ATT&CK technique subset.
-- `cwe/` and `cve/` — small curated weakness/vulnerability reference subsets.
+- `cwe/` — a small curated weakness subset.
+- `owasp/` — curated OWASP Top 10 and cheat-sheet guidance records.
+- `cve/` — curated vulnerability/advisory records grouped by product
+  (Log4j, PyJWT/JWT libraries, Flask, cryptography, OpenSSH, NGINX).
 - `threat-intel/` — a safe synthetic fixture; not a live feed and not proof of
   compromise.
+
+Current snapshot totals: 68 approved documents/chunks (10 runbooks, 6 ATT&CK,
+15 CWE, 9 OWASP guidance, 27 CVE/advisory, 1 threat-intel), zero redactions.
 
 ## Source format
 
@@ -22,7 +28,7 @@ JSONL files hold one JSON document object per line. A JSON file may hold one
 object or an array of objects. Every document needs:
 
 - `document_id`, `title`
-- `source_type`: `runbook`, `mitre_attack`, `cwe`, `cve`, or `threat_intel`
+- `source_type`: `runbook`, `mitre_attack`, `cwe`, `cve`, `owasp`, or `threat_intel`
 - `source_id`, `source_version`, `retrieved_at` (UTC ISO-8601)
 - `review_status` (`approved` is required for ingestion)
 - `allowed_scopes`, `source_refs`

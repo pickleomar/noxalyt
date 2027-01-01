@@ -121,7 +121,7 @@ class RetrievalServiceTests(unittest.TestCase):
         self.assertTrue(first.source_id)
         self.assertIsNotNone(first.score)
         self.assertTrue(first.passage_id.startswith((
-            "runbook-", "mitre-", "threat-intel-", "cwe-", "cve-"
+            "runbook-", "mitre-", "threat-intel-", "cwe-", "cve-", "owasp-"
         )))
         self.assertTrue(first.source_version)
         summary = result.provenance[0]

@@ -70,7 +70,9 @@ class LocalRetrievalService:
             raise ValueError("retrieval limit must be a non-negative integer")
         if not isinstance(request.query, str):
             raise ValueError("retrieval query must be a string")
-        scope_list = self._validate_scopes(scopes)
+        scope_list = self._validate_scopes(
+            scopes if scopes is not None else request.scopes
+        )
         effective_limit = min(request.limit, self.max_limit)
         query_hash = sha256_text(request.query)
         base = {

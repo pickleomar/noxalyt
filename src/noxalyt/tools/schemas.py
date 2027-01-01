@@ -5,6 +5,7 @@ fields are accepted, scalar/list bounds are enforced, and error messages never
 include caller-supplied values.
 """
 
+import re
 from typing import Any
 
 MAX_CASE_ID_LENGTH = 128
@@ -12,6 +13,8 @@ MAX_QUERY_LENGTH = 512
 MAX_EVIDENCE_ID_LENGTH = 160
 MAX_EVIDENCE_IDS = 32
 MAX_RETRIEVAL_LIMIT = 5
+MAX_SCOPES = 8
+_SCOPE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
 
 
 class ToolValidationError(ValueError):
@@ -74,6 +77,26 @@ def _optional_evidence_ids(arguments: dict[str, Any]) -> list[str] | None:
     return result
 
 
+def _optional_scopes(arguments: dict[str, Any]) -> list[str] | None:
+    if "scopes" not in arguments:
+        return None
+    value = arguments["scopes"]
+    if not isinstance(value, list):
+        raise ToolValidationError("scopes must be a list")
+    if len(value) > MAX_SCOPES:
+        raise ToolValidationError("scopes exceeds the maximum count")
+    result: list[str] = []
+    seen: set[str] = set()
+    for item in value:
+        if not isinstance(item, str) or not _SCOPE_PATTERN.fullmatch(item):
+            raise ToolValidationError("scopes contains an invalid entry")
+        if item in seen:
+            raise ToolValidationError("scopes must not contain duplicates")
+        seen.add(item)
+        result.append(item)
+    return result
+
+
 def _validate_evidence_search(arguments: Any) -> dict[str, Any]:
     args = _require_object(arguments, {"case_id", "evidence_ids", "max_records"})
     result: dict[str, Any] = {
@@ -90,7 +113,7 @@ def _validate_evidence_search(arguments: Any) -> dict[str, Any]:
 
 
 def _validate_retrieval_search(arguments: Any) -> dict[str, Any]:
-    args = _require_object(arguments, {"case_id", "query", "mode", "limit"})
+    args = _require_object(arguments, {"case_id", "query", "mode", "limit", "scopes"})
     result: dict[str, Any] = {
         "case_id": _required_string(args, "case_id", max_length=MAX_CASE_ID_LENGTH),
         "query": _required_string(args, "query", max_length=MAX_QUERY_LENGTH),
@@ -102,18 +125,25 @@ def _validate_retrieval_search(arguments: Any) -> dict[str, Any]:
     if not isinstance(mode, str) or mode not in {"vector", "graph", "hybrid"}:
         raise ToolValidationError("mode must be vector, graph, or hybrid")
     result["mode"] = mode
+    scopes = _optional_scopes(args)
+    if scopes is not None:
+        result["scopes"] = scopes
     return result
 
 
 def _validate_graph_query(arguments: Any) -> dict[str, Any]:
-    args = _require_object(arguments, {"case_id", "query", "limit"})
-    return {
+    args = _require_object(arguments, {"case_id", "query", "limit", "scopes"})
+    result = {
         "case_id": _required_string(args, "case_id", max_length=MAX_CASE_ID_LENGTH),
         "query": _required_string(args, "query", max_length=MAX_QUERY_LENGTH),
         "limit": _optional_int(
             args, "limit", 3, minimum=1, maximum=MAX_RETRIEVAL_LIMIT,
         ),
     }
+    scopes = _optional_scopes(args)
+    if scopes is not None:
+        result["scopes"] = scopes
+    return result
 
 
 def _validate_threat_intel(arguments: Any) -> dict[str, Any]:

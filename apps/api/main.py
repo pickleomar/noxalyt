@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from noxalyt.serving import VersionedServingAdapter
-from noxalyt.slm.evidence import verified_record
+from noxalyt.slm.evidence import case_projection, verified_record
 from noxalyt.slm.investigate import DASHBOARD_MODELS, InferenceSettings, OllamaClient
 from noxalyt.state.store import SqliteStateStore
 
@@ -503,6 +503,8 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
             raise HTTPException(409, "Shadow alerts are read-only.")
         if catalog is not None:
             alert, data, selected = resolve_catalog_item("alerts", alert_id, source)
+            if selected.read_only or selected.kind == "shadow":
+                raise HTTPException(409, "Shadow alerts are read-only.")
             findings, evidence = data[1], data[2]
             source_id = selected.source_id
             stored_alert = augmented(alert, selected)
@@ -512,6 +514,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
                 "evidence": {event_id: evidence[event_id] for event_id in alert["evidence_ids"]
                              if event_id in evidence},
                 "source": selected.summary(),
+                "projection": case_projection({"source": selected.summary(), "alert": alert}),
             }
         else:
             alerts, findings, evidence, _ = current_batch()
@@ -522,6 +525,7 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
                 "investigation": findings.get(alert_id),
                 "evidence": {event_id: evidence[event_id] for event_id in alert["evidence_ids"]
                              if event_id in evidence},
+                "projection": case_projection({"alert": alert}),
             }
         with closing(sqlite3.connect(database)) as db, db:
             result = db.execute(
@@ -592,6 +596,12 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         if shadow_path is not None or (feed is not None and feed.shadow_dir):
             raise HTTPException(409, "Shadow mode is read-only.")
         case = get_case(case_id)
+        source = case.get("source")
+        if isinstance(source, dict) and (
+            source.get("read_only") is True or source.get("kind") == "shadow"
+            or source.get("lab") == "shadow"
+        ):
+            raise HTTPException(409, "Shadow mode is read-only.")
         snapshot = jobs.capture()
         job = jobs.start(case_id, snapshot=snapshot)
         if job is None:

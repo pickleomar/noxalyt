@@ -1,5 +1,6 @@
 """Record ENPCS request and semantic security events in the Noxalyt capture format."""
 
+import base64
 from datetime import datetime, timezone
 from functools import wraps
 from importlib import import_module
@@ -20,6 +21,37 @@ EVIDENCE_FILE = "/evidence/application.jsonl"
 AUTHENTICATED_ENDPOINTS = {"me", "buy_item", "feed", "architect_lessons", "architect_save_lesson"}
 SQL_KEYWORDS = {"SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "WITH", "SET"}
 PROTOTYPE_KEYS = {"__proto__", "constructor", "prototype"}
+TOKEN_ALGORITHM = re.compile(r"^(?:none|(?:HS|RS|ES|PS)[0-9]{2,4})$")
+EXPECTED_JWT_ALGORITHM = "HS256"
+
+
+def _jwt_metadata():
+    """Extract bounded JWT header metadata without retaining the token."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return {"missing_token": True}
+    token = header.removeprefix("Bearer ").strip()
+    if not token:
+        return {"missing_token": True}
+    if len(token) > 4096:
+        return {"expected_alg": EXPECTED_JWT_ALGORITHM, "alg_mismatch": True}
+    algorithm = None
+    try:
+        encoded = token.split(".", 1)[0]
+        padding = "=" * (-len(encoded) % 4)
+        decoded = json.loads(base64.urlsafe_b64decode(encoded + padding).decode("utf-8"))
+        if isinstance(decoded, dict) and isinstance(decoded.get("alg"), str):
+            candidate = decoded["alg"]
+            if TOKEN_ALGORITHM.fullmatch(candidate):
+                algorithm = candidate
+    except Exception:
+        # Malformed, truncated, or non-base64 headers must never break capture.
+        algorithm = None
+    metadata = {"expected_alg": EXPECTED_JWT_ALGORITHM,
+                "alg_mismatch": algorithm != EXPECTED_JWT_ALGORITHM}
+    if algorithm is not None:
+        metadata["token_alg"] = algorithm
+    return metadata
 
 
 def record(event_type, **fields):
@@ -284,8 +316,12 @@ def audit_authenticated_view(view):
         response = app.make_response(view(*args, **kwargs))
         if hasattr(request, "user_id"):
             record("request_authentication", auth_method="jwt", outcome="accepted")
+            record("jwt_accepted", outcome="accepted", **_jwt_metadata())
         elif response.status_code == 401:
             record("request_authentication", auth_method="jwt", outcome="rejected")
+            metadata = _jwt_metadata()
+            outcome = "missing_token" if metadata.pop("missing_token", False) else "invalid_token"
+            record("jwt_rejected", outcome=outcome, **metadata)
         return response
     return audited_view
 

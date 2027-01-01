@@ -74,8 +74,9 @@ accepts an exact Ollama tag and resolves it to its canonical alias.
 - **Benchmark report:** `summary.json` adds `serving_registry_version`,
   `serving_configs`, and a per-model `serving_config`; every row in
   `results.jsonl` carries the same versioned metadata, including failed rows.
-  The exact Phase 0 split and projection rules are unchanged, including
-  rejecting the `rules` baseline for `web-audit-v1`.
+  Existing Phase 0 splits and the immutable `web-audit-v1` projection remain
+  unchanged; versioned `web-audit-v2` manifests are opt-in, and the benchmark
+  rejects the `rules` baseline for both web-audit projections.
 
 The adapter can be used directly for model-backed work:
 

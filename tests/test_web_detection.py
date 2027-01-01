@@ -79,6 +79,11 @@ class WebDetectionTests(unittest.TestCase):
             event_file.write_text("".join(json.dumps(event) + "\n" for event in (login, change, proxy)))
             index_file = root / "web-evidence.json"
             index_file.write_text(json.dumps(index))
+            legacy, archived, _ = run_detection(root, root / "legacy", session_version=1)
+            self.assertEqual(archived["coverage"]["session_rule_version"], 1)
+            self.assertEqual([row["rule_version"] for row in legacy], [1])
+            with self.assertRaisesRegex(ValueError, "unscoped Market"):
+                run_detection(root, root / "legacy", adapter="canonical", session_version=1)
             alerts, report, outputs = run_detection(root, root / "detection")
             self.assertEqual((report["event_count"], report["alert_count"], report["observation_count"]), (3, 0, 1))
             self.assertEqual(alerts, [])

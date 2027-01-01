@@ -2,13 +2,22 @@
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from noxalyt.detection.ssh_bruteforce import MIN_FAILURES, RULE_ID, WINDOW_NS
 from noxalyt.detection.time import parse_timestamp
 from noxalyt.detection.web import LIMITATION, RULE_ID as WEB_RULE_ID, SessionClientChange
+from noxalyt.detection.web_bursts import RULES, adapt_request, detect_bursts
+from noxalyt.detection.web_semantics import (
+    LIMITATIONS as SEMANTIC_LIMITATIONS,
+    RULE_IDS as SEMANTIC_RULE_IDS,
+    SemanticPolicy,
+    adapt_semantic,
+    evaluate_semantics,
+)
 from noxalyt.detection.web_signals import SessionRiskPolicy, VERSION
-from noxalyt.ingest.web import utc_timestamp
+from noxalyt.ingest.web import normalize_record, utc_timestamp
 
 
 def _verified_reference(event, entry, root, captures):
@@ -98,8 +107,128 @@ def investigate_ssh(alert, events_by_id, evidence, evidence_root):
     }
 
 
-def investigate_web(alert, events_by_id, evidence, evidence_root):
+def _investigate_burst(alert, events_by_id, evidence, root, captures):
+    """Reconstruct the triggering window from original bytes, not normalized status fields."""
+    if alert["rule_version"] != 1 or alert["adapter"] not in {"market", "enpcs", "canonical"}:
+        raise ValueError("unsupported burst rule version or adapter")
+    rule = replace(RULES[alert["rule_id"]], threshold=alert["request_threshold"],
+                   window_seconds=alert["window_seconds"])
+    adapter = alert["adapter"]
+    records, timeline, missing, unverified = [], [], [], []
+    for event_id in dict.fromkeys(alert["evidence_ids"]):
+        event = events_by_id.get(event_id)
+        if event is None:
+            missing.append(event_id)
+            continue
+        ref = _verified_reference(event, evidence.get(event_id), root, captures)
+        if ref is None:
+            unverified.append(event_id)
+            continue
+        raw = captures[(root / ref["path"]).resolve()][ref["line"] - 1]
+        try:
+            record = normalize_record(raw, ref)
+            if not record or record["event_id"] != event_id:
+                raise ValueError("record identity mismatch")
+            for key in ("tenant_id", "deployment_id"):
+                if key in event:
+                    record[key] = event[key]
+            request = adapt_request(record, adapter)
+            if not request or request.rule_id != rule.rule_id or request != adapt_request(event, adapter):
+                raise ValueError("request does not match normalized evidence")
+        except (TypeError, ValueError, KeyError):
+            unverified.append(event_id)
+            continue
+        records.append(record)
+        timeline.append({"event_id": event_id, "timestamp": request.timestamp, "raw_ref": ref,
+                         "event_type": record["event_type"], "outcome": request.outcome})
+
+    candidates, _ = detect_bursts(records, adapter, (rule,))
+    matched = next((row for row in candidates if all(alert.get(k) == v for k, v in row.items())), None)
+    confirmed = bool(matched and not missing and not unverified)
+    timeline.sort(key=lambda item: (parse_timestamp(item["timestamp"]), item["event_id"]))
+    return {
+        "alert_id": alert["alert_id"], "rule_id": rule.rule_id,
+        "status": "confirmed" if confirmed else "insufficient_evidence",
+        "finding": ("Verified " + matched["summary"] if confirmed else
+                    "The original records do not verify the reported request burst."),
+        "timeline": timeline, "evidence_ids": [item["event_id"] for item in timeline],
+        "missing_evidence_ids": missing, "unverified_evidence_ids": unverified,
+        "limitations": [rule.limitation],
+    }
+
+
+def _investigate_semantic(alert, events_by_id, evidence, root, captures):
+    """Recheck a semantic web alert from original records, not alert text."""
+    if alert["rule_id"] not in SEMANTIC_RULE_IDS or alert.get("rule_version") != 1:
+        raise ValueError("unsupported semantic rule version")
+    adapter = alert.get("adapter")
+    if adapter not in {"market", "enpcs"}:
+        raise ValueError("unsupported semantic investigation adapter")
+    policy = SemanticPolicy.from_alert(alert)
+    records, timeline, missing, unverified = [], [], [], []
+    for event_id in dict.fromkeys(alert["evidence_ids"]):
+        event = events_by_id.get(event_id)
+        if event is None:
+            missing.append(event_id)
+            continue
+        ref = _verified_reference(event, evidence.get(event_id), root, captures)
+        if ref is None:
+            unverified.append(event_id)
+            continue
+        raw = captures[(root / ref["path"]).resolve()][ref["line"] - 1]
+        try:
+            record = normalize_record(raw, ref)
+            if not record or record["event_id"] != event_id:
+                raise ValueError("record identity mismatch")
+            for key in ("tenant_id", "deployment_id"):
+                if key in event:
+                    record[key] = event[key]
+            if adapt_semantic(record, adapter) is None:
+                raise ValueError("record does not map to the semantic contract")
+        except (TypeError, ValueError, KeyError):
+            unverified.append(event_id)
+            continue
+        records.append(record)
+        outcome = (f"HTTP {record.get('status', 'unknown')}"
+                   if record["service"] == "web-nginx"
+                   else str(record.get("outcome") or record.get("event_type") or "recorded"))
+        timeline.append({
+            "event_id": event_id, "timestamp": record["timestamp"],
+            "raw_ref": ref, "event_type": record["event_type"], "outcome": outcome,
+        })
+
+    candidates, _ = evaluate_semantics(records, adapter, policy)
+    matched = next((
+        row for row in candidates
+        if all(alert.get(key) == value for key, value in row.items())
+    ), None)
+    confirmed = bool(matched and not missing and not unverified)
+    timeline.sort(key=lambda item: (parse_timestamp(item["timestamp"]), item["event_id"]))
+    limitations = [SEMANTIC_LIMITATIONS[alert["rule_id"]]]
+    if missing or unverified:
+        limitations.append("Some cited records were missing or could not be verified.")
+    return {
+        "alert_id": alert["alert_id"], "rule_id": alert["rule_id"],
+        "status": "confirmed" if confirmed else "insufficient_evidence",
+        "finding": ("Verified " + matched["summary"] if confirmed else
+                    "The original records do not verify the reported semantic finding."),
+        "timeline": timeline,
+        "evidence_ids": [entry["event_id"] for entry in timeline],
+        "missing_evidence_ids": missing,
+        "unverified_evidence_ids": unverified,
+        "limitations": limitations,
+    }
+
+
+def investigate_web(alert, events_by_id, evidence, evidence_root, *, captures=None):
     """Recheck the alert against hash-verified raw application and proxy records."""
+    root = Path(evidence_root).resolve()
+    if captures is None:
+        captures = {}
+    if alert["rule_id"] in RULES:
+        return _investigate_burst(alert, events_by_id, evidence, root, captures)
+    if alert["rule_id"] in SEMANTIC_RULE_IDS:
+        return _investigate_semantic(alert, events_by_id, evidence, root, captures)
     if alert["rule_id"] != WEB_RULE_ID:
         raise ValueError(f"unsupported investigation rule: {alert['rule_id']}")
     version = alert["rule_version"]
@@ -112,8 +241,6 @@ def investigate_web(alert, events_by_id, evidence, evidence_root):
         rule = SessionClientChange(alert["window_seconds"])
     else:
         raise ValueError("unsupported web rule version")
-    root = Path(evidence_root).resolve()
-    captures = {}
     primary = {
         alert["anchor_event_id"]: "login_success",
         alert["trigger_event_id"]: "session_user_agent_changed",

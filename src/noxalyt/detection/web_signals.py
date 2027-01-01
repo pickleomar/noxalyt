@@ -59,6 +59,31 @@ def adapt_market(row):
     return None
 
 
+def adapt_enpcs(row):
+    """Map ENPCS proxy telemetry without inventing Market session events.
+
+    ENPCS authenticates API requests with JWTs rather than browser sessions, so
+    only its proxy request records participate in the portable session view.
+    The resulting coverage is explicitly insufficient for session-risk rules.
+    """
+    if row.get("service") != "web-nginx":
+        return None
+    host = _text(row, "host")
+    if not host:
+        return None
+    tenant = _text(row, "tenant_id")
+    deployment = _text(row, "deployment_id")
+    if bool(tenant) != bool(deployment):
+        raise ValueError("scoped web events require tenant_id and deployment_id together")
+    scope = (json.dumps([tenant, deployment], separators=(",", ":"))
+             if tenant else (_text(row, "scope") or "enpcs-local"))
+    return Observation(
+        row["event_id"], "http_request", row["timestamp"], scope, host,
+        request_id=_text(row, "request_id"),
+        source_ip=_text(row, "source_ip"),
+    )
+
+
 def adapt_canonical(row):
     """Accept already-mapped observations from another source."""
     if row.get("kind") not in KINDS:
@@ -72,7 +97,7 @@ def adapt_canonical(row):
     )
 
 
-ADAPTERS = {"market": adapt_market, "canonical": adapt_canonical}
+ADAPTERS = {"market": adapt_market, "enpcs": adapt_enpcs, "canonical": adapt_canonical}
 
 
 def _network(value):
@@ -103,7 +128,8 @@ class SessionRiskPolicy:
                 "signal_weights": {"client_change": 1, "network_change": 1, "prior_client_change": 2},
                 "network_prefix_bits": {"ipv4": 24, "ipv6": 64}}
 
-    def evaluate(self, events, adapter="market"):
+    @staticmethod
+    def prepare(events, adapter):
         if adapter not in ADAPTERS:
             raise ValueError(f"unknown web observation adapter: {adapter}")
         observations = {}
@@ -137,6 +163,10 @@ class SessionRiskPolicy:
             "incomplete_session_events": incomplete_session_events,
             "candidates_without_network_comparison": 0,
         }
+        return proxy, sessions, coverage
+
+    def evaluate(self, events, adapter="market"):
+        proxy, sessions, coverage = self.prepare(events, adapter)
         # Evaluate changes before sign-ins at a timestamp tie.
         sessions.sort(key=lambda pair: (pair[0], pair[1].kind == "session_sign_in", pair[1].event_id))
         last_login, prior_change, candidates = {}, {}, []

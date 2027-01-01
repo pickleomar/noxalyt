@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { getAuthToken, setAuthToken, useResource } from './api';
-import { Notice, Pill } from './components';
+import { Navigation } from './components/Navigation';
+import { Notice } from './components';
 import { Link, SessionContext, useLocation, navigate } from './router';
 import { CasesView } from './views/CasesView';
 import { GraphIntelligenceView } from './views/GraphIntelligenceView';
@@ -123,24 +124,7 @@ function Shell({ session }: { session: Session }) {
 
   return <SessionContext.Provider value={session}>
     <a className="skip" href="#main-content">Skip to workspace</a>
-    <header className="topbar">
-      <Link to="/cases" className="brand"><span className="brand-mark" aria-hidden="true">N</span> Noxalyt</Link>
-      <nav aria-label="Primary navigation" className="primary-nav">
-        <Link to="/cases" current={casesActive ? 'page' : undefined}>Cases</Link>
-        <Link to="/knowledge" current={knowledgeActive ? 'page' : undefined}>Knowledge Graph</Link>
-        <Link to="/graph-intelligence" current={intelligenceActive ? 'page' : undefined}>Graph Intelligence</Link>
-        <Link to="/llmops" current={llmopsActive ? 'page' : undefined}>LLMOps & Audit</Link>
-        <Link to="/serving" current={servingActive ? 'page' : undefined}>Inference</Link>
-      </nav>
-      <div className="session-block">
-        <span className="console-label">Analyst console</span>
-        <button className="session-badge" onClick={() => setShowAccess(value => !value)} aria-expanded={showAccess}>
-          <span>{session.actor}</span>
-          <Pill tone={session.role === 'admin' ? 'verified' : session.role === 'analyst' ? '' : 'attention'}>{session.role}</Pill>
-          <span className="quiet">{session.auth_enabled ? 'auth on' : 'local'}</span>
-        </button>
-      </div>
-    </header>
+    <Navigation pathname={pathname} session={session} open={showAccess} toggle={()=>setShowAccess(v=>!v)}/>
     {showAccess && <div className="access-wrap"><AccessPanel session={session} close={() => setShowAccess(false)} /></div>}
     {shadow && <div className="shadow-status">
       <strong>Shadow mode</strong>
