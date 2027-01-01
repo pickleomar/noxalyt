@@ -532,23 +532,6 @@ TTFT measures time to the first visible token. Explicit FlashAttention lacked a 
 
 <details>
 <summary><strong>Serving formulas, prefill, decode, queue, cache, temperature and power</strong></summary>
-
-The per-request median uses the middle value, or the average of the middle pair. The p95 is the value at one-based rank ⌈0.95 × n⌉ after sorting available samples. For 11 timings p95 is the maximum. Missing measurements are excluded from latency samples. Failed calls can still have timing data.
-
-| Quantity | Definition |
-|---|---|
-| Cold / warm | The model was unloaded / already loaded before the call. Unknown load state contributes to neither subgroup. |
-| TTFT | Elapsed client time to the first visible token. The inference-only variant uses the inference start. |
-| Visible TPOT | (Last visible time − first visible time) / (output tokens − 1) when there is more than one token |
-| Effective tokens/s | Output tokens / inference seconds for each timed call, then median across available rates |
-| Decode tokens/s | Output tokens / provider decode duration. This excludes prompt processing. |
-| Requests/s | (Assigned − requests skipped after a stall) / batch wall seconds |
-| Valid results/s | Valid responses / batch wall seconds |
-| Batch totals | Counter changes during the run. Parallel requests overlap, so summed prefill, decode and queue times need not add up to wall time. |
-| Memory and power | Host used bytes and sampled device-wide GPU MiB, temperature and watts. These are sampled peaks, not per-model allocations or energy totals. |
-| Context headroom | Configured context − maximum prompt length − reserved output length |
-| Relative change | 100 × (new / baseline − 1), using the unrounded values. Accuracy differences use percentage points. |
-
 ### ENPCS optimization measurements
 
 Each run used the same 11 MiST windows. The [batch telemetry](src/noxalyt/serving/telemetry.py) captures the server-side counters. Peak KV occupancy below is the reported fraction multiplied by 100. Raw prefix lookup and hit counters are retained without inferring a hit rate from them.
@@ -639,12 +622,6 @@ All **36** development checks passed. The modes received different queries. A pr
 
 [![Knowledge Graph Explorer focused on the web application host](docs/diagrams/observed-graph.png)](docs/diagrams/observed-graph.png)
 
-*The explorer shows 11 entities and 15 relationships around `web-app`. Graph Intelligence evaluates all observed relationships in scope.*
-
-| Snapshot · 1 Jan 2027 UTC | Entities | Relationships | Rules matched | No match | Insufficient data | Findings |
-|---|---:|---:|---:|---:|---:|---:|
-| [20:58](docs/diagrams/graph-intelligence.png) | 5 | 6 | 2 | 4 | 3 | 8 |
-| [21:30](docs/diagrams/observed-rules.png) | 24 | 45 | 7 | 1 | 1 | 25 |
 
 <details>
 <summary><strong>Graph findings, source composition and retrieval design</strong></summary>
