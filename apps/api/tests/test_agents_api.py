@@ -108,6 +108,20 @@ class StatefulWorkflowApiTests(unittest.TestCase):
             self.assertEqual(body["status"], "completed")
             traces = body["result"]["tool_traces"]
             self.assertTrue(any(t.get("provider") == "fake" for t in traces))
+            proposals = body["result"]["proposed_actions"]
+            self.assertEqual(len(proposals), 1)
+            self.assertEqual(proposals[0]["action_type"], "sandbox_noop")
+            self.assertEqual(proposals[0]["target"], "stub-sandbox")
+            self.assertEqual(proposals[0]["status"], "proposed")
+            proposal_id = proposals[0]["proposal_id"]
+            approved = client.post(
+                f"/api/proposals/{proposal_id}/decision",
+                json={"decision": "approved", "reason": "test approval", "actor": "tester"},
+            )
+            self.assertEqual(approved.status_code, 200)
+            executed = client.post(f"/api/proposals/{proposal_id}/execute", json={})
+            self.assertEqual(executed.status_code, 200)
+            self.assertEqual(executed.json()["receipt"]["status"], "succeeded")
 
     def test_missing_workflow_resources_return_404(self):
         self.assertEqual(

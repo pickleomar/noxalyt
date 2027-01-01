@@ -6,10 +6,14 @@ state, the vector index, and audit/experiment records.
 
 ## Start and stop
 
+From the repository root, copy the root example once and use it for both the
+API and Compose:
+
 ```sh
-docker compose -f deploy/knowledge/compose.yaml up -d
-docker compose -f deploy/knowledge/compose.yaml ps
-docker compose -f deploy/knowledge/compose.yaml down
+cp .env.example .env
+docker compose --env-file .env -f deploy/knowledge/compose.yaml up -d
+docker compose --env-file .env -f deploy/knowledge/compose.yaml ps
+docker compose --env-file .env -f deploy/knowledge/compose.yaml down
 ```
 
 The default ports bind to loopback only:
@@ -17,9 +21,10 @@ The default ports bind to loopback only:
 - Bolt: `bolt://127.0.0.1:17687`
 - Browser/HTTP: `http://127.0.0.1:17474`
 
-Override ports or credentials by copying `.env.example` to `.env` beside the
-Compose file or by exporting the variables shown there. The default development
-password is for local use only; do not expose this service outside localhost.
+Override ports, heap, or credentials once in the root `.env`
+(`NOXALYT_NEO4J_*`). The API reads the same `NOXALYT_NEO4J_PASSWORD` and
+`NOXALYT_NEO4J_URI` values. The default development password is for local use
+only; do not expose this service outside localhost.
 
 The named Docker volumes keep graph data between restarts. Use
 `docker compose -f deploy/knowledge/compose.yaml down -v` only when you intend

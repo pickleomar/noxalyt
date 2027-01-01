@@ -1,5 +1,5 @@
 """Audit and experiment records boundary."""
 
-from noxalyt.llmops.store import AuditStore
+from noxalyt.llmops.store import AuditStore, LLMOpsStore
 
-__all__ = ["AuditStore"]
+__all__ = ["AuditStore", "LLMOpsStore"]

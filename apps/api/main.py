@@ -1,7 +1,7 @@
-"""Local analyst API for saved SSH and web reviews."""
+"""Local analyst API for saved SSH, Market web, and ENPCS reviews."""
 
-import logging
 import json
+import logging
 import os
 import sqlite3
 import sys
@@ -23,95 +23,25 @@ from noxalyt.slm.evidence import verified_record
 from noxalyt.slm.investigate import DASHBOARD_MODELS, InferenceSettings, OllamaClient
 from noxalyt.state.store import SqliteStateStore
 
+from apps.api.audit_routes import create_audit_router
 from apps.api.auth import LocalAuth, Principal
+from apps.api.catalog import (
+    SourceBundleError,
+    SourceCatalog,
+    SourceNotFound,
+    load_batch,
+    summary_for_single_batch,
+)
+from apps.api.config import env_path
 from apps.api.foundation_routes import create_foundation_router
+from apps.api.graph_intelligence_routes import create_graph_intelligence_router
+from apps.api.graph_repository import LazyNeo4jSnapshotRepository
+from apps.api.knowledge_routes import create_knowledge_router
+from apps.api.serving_manager import ServingManager, ServingProfileError
+from apps.api.serving_routes import create_serving_router
 from apps.api.slm_jobs import InvestigationJobs
-
-
-def _index(path, key, required):
-    records = {}
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-            identity = row[key]
-            if not isinstance(identity, str) or not identity or identity in records:
-                raise ValueError("invalid or duplicate identity")
-            if not required <= row.keys():
-                raise ValueError("missing required fields")
-            records[identity] = row
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"{path.name}:{number}: invalid record ({exc})") from exc
-    return records
-
-
-def _load_source(directory, source):
-    required = {"rule_id", "triggered_at", "username", "host", "source_ip", "evidence_ids"}
-    alerts = _index(directory / f"{source}-alerts.jsonl", "alert_id", required)
-    observations_path = directory / f"{source}-observations.jsonl"
-    observations = _index(observations_path, "alert_id", required | {
-        "summary", "limitation", "risk_score", "alert_threshold", "signals", "disposition",
-    }) if observations_path.is_file() else {}
-    if alerts.keys() & observations.keys():
-        raise ValueError("duplicate identity across alerts and observations")
-    for row in observations.values():
-        if (row["disposition"] != "observation" or type(row["risk_score"]) is not int
-                or type(row["alert_threshold"]) is not int
-                or not 0 <= row["risk_score"] < row["alert_threshold"]
-                or not isinstance(row["signals"], dict)
-                or not all(isinstance(row[field], str) for field in ("summary", "limitation"))):
-            raise ValueError("invalid observation")
-    findings = _index(directory / f"{source}-investigations.jsonl", "alert_id",
-                      {"finding", "timeline", "limitations", "status", "evidence_ids",
-                       "missing_evidence_ids", "unverified_evidence_ids"})
-    evidence = json.loads((directory / f"{source}-evidence.json").read_text(encoding="utf-8"))
-    if not isinstance(evidence, dict):
-        raise ValueError("evidence index must be an object")
-    for entry in evidence.values():
-        if (not isinstance(entry, dict) or not isinstance(entry.get("raw_sha256"), str)
-                or not isinstance(entry.get("raw_refs"), list)):
-            raise ValueError("invalid evidence index entry")
-        for ref in entry["raw_refs"]:
-            if (not isinstance(ref, dict) or not isinstance(ref.get("path"), str)
-                    or type(ref.get("line")) is not int or ref["line"] < 1):
-                raise ValueError("invalid evidence reference")
-    for alert in [*alerts.values(), *observations.values()]:
-        refs = alert["evidence_ids"]
-        if not isinstance(refs, list) or not all(isinstance(ref, str) for ref in refs):
-            raise ValueError("invalid alert evidence IDs")
-        if not all(isinstance(alert[key], str) for key in
-                   ("triggered_at", "username", "host", "source_ip", "rule_id")):
-            raise ValueError("invalid alert fields")
-    if findings.keys() - alerts.keys():
-        raise ValueError("investigation has no matching alert")
-    for alert_id, finding in findings.items():
-        if (not isinstance(finding["finding"], str) or not isinstance(finding["status"], str)
-                or not isinstance(finding["timeline"], list)):
-            raise ValueError("invalid investigation fields")
-        for key in ("limitations", "evidence_ids", "missing_evidence_ids", "unverified_evidence_ids"):
-            if not isinstance(finding[key], list) or not all(isinstance(x, str) for x in finding[key]):
-                raise ValueError(f"invalid investigation {key}")
-        for item in finding["timeline"]:
-            if (not isinstance(item, dict) or
-                    not all(isinstance(item.get(key), str) for key in ("event_id", "timestamp", "outcome"))
-                    or item["event_id"] not in alerts[alert_id]["evidence_ids"]):
-                raise ValueError("invalid investigation timeline")
-    return alerts, findings, evidence, observations
-
-
-def load_batch(directory):
-    sources = [source for source in ("ssh", "web")
-               if (directory / f"{source}-alerts.jsonl").is_file()]
-    if not sources:
-        raise ValueError("no SSH or web review bundle found")
-    alerts, findings, evidence, observations = {}, {}, {}, {}
-    for source in sources:
-        for merged, batch in zip((alerts, findings, evidence, observations), _load_source(directory, source)):
-            if merged.keys() & batch.keys():
-                raise ValueError("duplicate identity across review bundles")
-            merged.update(batch)
-    return alerts, findings, evidence, observations
+from noxalyt.graph_intelligence import GraphIntelligenceService
+from noxalyt.knowledge.explorer import KnowledgeGraphExplorer
 
 
 class ReviewFeed:
@@ -173,19 +103,71 @@ def _read_record(entry, root):
 
 def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, shadow_dir=None, slm_client=None,
                state_store=None, retrieval_service=None, workflow_runner=None, approval_gate=None,
-               sandbox_executor=None, auth=None):
-    data_dir = Path(data_dir or os.environ.get("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized"))
-    configured_shadow = shadow_dir or os.environ.get("NOXALYT_SHADOW_DIR")
-    shadow_dir = Path(configured_shadow).resolve() if configured_shadow else None
-    database = Path(database or os.environ.get("NOXALYT_CASE_DB", ROOT / "data/local/cases.sqlite3"))
-    evidence_root = Path(evidence_root or os.environ.get("NOXALYT_EVIDENCE_ROOT", ROOT)).resolve()
-    web_dir = Path(web_dir or ROOT / "apps/web/dist")
+               sandbox_executor=None, auth=None, graph_repository=None, data_root=None,
+               serving_manager=None):
+    configured_shadow = shadow_dir if shadow_dir is not None else os.environ.get("NOXALYT_SHADOW_DIR", "").strip()
+    shadow_path = None
+    if configured_shadow:
+        shadow_value = Path(configured_shadow)
+        if not shadow_value.is_absolute():
+            shadow_value = ROOT / shadow_value
+        shadow_path = shadow_value.resolve()
+
+    legacy_data_dir = None
+    catalog = None
+    if shadow_path is not None:
+        if data_dir is not None:
+            legacy_data_dir = Path(data_dir)
+        else:
+            env_data_dir = os.environ.get("NOXALYT_DATA_DIR", "").strip()
+            legacy_data_dir = (env_path("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized")
+                               if env_data_dir else ROOT / "data/samples/ssh/normalized")
+    elif data_dir is not None:
+        legacy_data_dir = Path(data_dir)
+    elif data_root is not None:
+        root_path = Path(data_root)
+        if not root_path.is_absolute():
+            root_path = ROOT / root_path
+        root_path = root_path.resolve()
+        if not root_path.is_dir():
+            raise ValueError("NOXALYT_DATA_ROOT must point to an existing directory.")
+        catalog = SourceCatalog(root_path)
+    else:
+        env_data_dir = os.environ.get("NOXALYT_DATA_DIR", "").strip()
+        env_data_root = os.environ.get("NOXALYT_DATA_ROOT", "").strip()
+        if env_data_dir:
+            legacy_data_dir = env_path("NOXALYT_DATA_DIR", ROOT / "data/samples/ssh/normalized")
+        elif env_data_root:
+            root_path = env_path("NOXALYT_DATA_ROOT", ROOT / "data")
+            if not root_path.is_dir():
+                raise ValueError("NOXALYT_DATA_ROOT must point to an existing directory.")
+            catalog = SourceCatalog(root_path)
+        else:
+            legacy_data_dir = ROOT / "data/samples/ssh/normalized"
+
+    if catalog is not None:
+        feed = None
+    else:
+        feed = ReviewFeed(legacy_data_dir, shadow_path)
+
+    if database is not None:
+        database = Path(database)
+    else:
+        database = env_path("NOXALYT_CASE_DB", ROOT / "data/local/cases.sqlite3")
+    if evidence_root is not None:
+        evidence_root = Path(evidence_root).resolve()
+    else:
+        evidence_root = env_path("NOXALYT_EVIDENCE_ROOT", ROOT)
+    if web_dir is not None:
+        web_dir = Path(web_dir)
+    else:
+        web_dir = env_path("NOXALYT_WEB_DIR", ROOT / "apps/web/dist")
     auth = auth if auth is not None else LocalAuth.from_env()
     viewer = auth.dependency("viewer")
     analyst = auth.dependency("analyst")
     app = FastAPI(title="Noxalyt Analyst Console")
-
-    feed = ReviewFeed(data_dir, shadow_dir)
+    app.state.catalog = catalog
+    app.state.serving_manager = None
 
     def current_batch():
         data, status = feed.current()
@@ -194,15 +176,6 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         return data
 
     database.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(database)) as db, db:
-        db.execute("""CREATE TABLE IF NOT EXISTS cases (
-            case_id TEXT PRIMARY KEY,
-            alert_id TEXT NOT NULL UNIQUE,
-            created_at TEXT NOT NULL,
-            snapshot TEXT NOT NULL
-        )""")
-        db.execute("CREATE INDEX IF NOT EXISTS cases_created ON cases(created_at DESC, case_id)")
-
     store = state_store or SqliteStateStore(database)
     if retrieval_service is None:
         backend = os.environ.get("NOXALYT_RETRIEVAL_BACKEND", "fake").strip().lower()
@@ -211,29 +184,73 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
             retrieval_service = create_retrieval_service_from_env()
         elif backend != "fake":
             raise ValueError("NOXALYT_RETRIEVAL_BACKEND must be fake or local")
-    profile_path = os.environ.get("NOXALYT_SERVING_PROFILE")
-    if profile_path and slm_client is None:
-        from noxalyt.agents.runner import StatefulWorkflowRunner
-        from noxalyt.serving.providers import create_client, load_profile
 
-        profile = load_profile(profile_path)
-        model = profile.alias
-        client = create_client(profile)
+    profile_env = os.environ.get("NOXALYT_SERVING_PROFILE", "").strip()
+    workflow_factory = None
+    manager = serving_manager
+    if manager is None and profile_env and slm_client is None:
+        profile_path = env_path("NOXALYT_SERVING_PROFILE", profile_env)
+        profiles_env = os.environ.get("NOXALYT_SERVING_PROFILES_DIR", "").strip()
+        profiles_dir = (
+            env_path("NOXALYT_SERVING_PROFILES_DIR", ROOT / "experiments/inference/profiles")
+            if profiles_env else profile_path.parent
+        )
+        try:
+            manager = ServingManager(profiles_dir, profile_path, store=store)
+        except ServingProfileError as exc:
+            raise ValueError(str(exc)) from exc
+    app.state.serving_manager = manager
+
+    if manager is not None and slm_client is None:
+        from noxalyt.agents.runner import StatefulWorkflowRunner
+
+        initial = manager.current()
+        model = initial.profile.alias
+        client = initial.adapter
         if workflow_runner is None:
-            workflow_runner = StatefulWorkflowRunner(store, evidence_root=evidence_root, inference=client)
+            def workflow_factory(snapshot=None):
+                selected = snapshot if snapshot is not None else manager.current()
+                return StatefulWorkflowRunner(
+                    store,
+                    propose_action=True,
+                    evidence_root=evidence_root,
+                    inference=selected.adapter,
+                )
     else:
-        model = os.environ.get("NOXALYT_SLM_MODEL", "mist")
+        model = os.environ.get("NOXALYT_SLM_MODEL", "mist").strip() or "mist"
         if model not in DASHBOARD_MODELS:
             raise ValueError("The dashboard SLM must be mist or qwen-small.")
-        port = int(os.environ.get("NOXALYT_OLLAMA_PORT", "11434"))
+        port_raw = os.environ.get("NOXALYT_OLLAMA_PORT", "11434").strip() or "11434"
+        try:
+            port = int(port_raw)
+        except ValueError:
+            raise ValueError("NOXALYT_OLLAMA_PORT must be an integer.") from None
+        if not 1 <= port <= 65535:
+            raise ValueError("NOXALYT_OLLAMA_PORT must be between 1 and 65535.")
         client = VersionedServingAdapter(slm_client or OllamaClient(InferenceSettings(port=port)))
+
     app.include_router(create_foundation_router(
         database, state_store=store, retrieval_service=retrieval_service,
-        workflow_runner=workflow_runner, approval_gate=approval_gate,
+        workflow_runner=workflow_runner, inference_manager=manager,
+        workflow_factory=workflow_factory, approval_gate=approval_gate,
         sandbox_executor=sandbox_executor, auth=auth,
     ))
+    app.include_router(create_audit_router(
+        database, state_store=store, auth=auth,
+    ))
+    app.include_router(create_serving_router(
+        manager, state_store=store, auth=auth,
+    ))
+    graph_repo = graph_repository if graph_repository is not None else LazyNeo4jSnapshotRepository.from_env()
+    explorer = KnowledgeGraphExplorer(graph_repo)
+    graph_intelligence = GraphIntelligenceService(graph_repo)
+    app.include_router(create_knowledge_router(explorer, auth=auth))
+    app.include_router(create_graph_intelligence_router(graph_intelligence, auth=auth))
 
-    jobs = InvestigationJobs(database, client, model, evidence_root)
+    jobs = InvestigationJobs(
+        database, client, model, evidence_root, state_store=store,
+        serving_manager=manager if slm_client is None else None,
+    )
 
     def lookup(records, item_id, label):
         if item_id not in records:
@@ -260,89 +277,303 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     def ordered(records):
         return sorted(records.values(), key=lambda row: (row["triggered_at"], row["alert_id"]), reverse=True)
 
+    def augmented(alert, source):
+        return {
+            **alert,
+            "source_id": source.source_id,
+            "source_label": source.label,
+            "lab": source.lab,
+            "lab_label": source.lab_label,
+            "run_id": source.run_id,
+        }
+
+    def catalog_source(source_id):
+        try:
+            return catalog.get(source_id)
+        except SourceNotFound as exc:
+            raise HTTPException(404, "Source not found.") from exc
+
+    def catalog_bundle(source_id):
+        try:
+            return catalog.load(source_id)
+        except SourceNotFound as exc:
+            raise HTTPException(404, "Source not found.") from exc
+        except SourceBundleError as exc:
+            raise HTTPException(503, str(exc)) from exc
+
+    def catalog_aggregate():
+        entries, unavailable = [], []
+        for summary in catalog.list_sources():
+            if summary.kind == "none":
+                if summary.state == "error":
+                    unavailable.append({"source_id": summary.source_id,
+                                        "error": summary.error or "Source unavailable."})
+                continue
+            try:
+                data, source = catalog.load(summary.source_id)
+            except (SourceBundleError, SourceNotFound) as exc:
+                unavailable.append({"source_id": summary.source_id, "error": str(exc)})
+                continue
+            entries.append((data, source))
+        return entries, unavailable
+
+    def resolve_catalog_item(record_key, item_id, source_id):
+        if source_id:
+            data, source = catalog_bundle(source_id)
+            alerts, findings, evidence, observations = data
+            records = alerts if record_key == "alerts" else observations
+            if item_id not in records:
+                raise HTTPException(404, f"{'Alert' if record_key == 'alerts' else 'Observation'} not found.")
+            return records[item_id], data, source
+        entries, unavailable = catalog_aggregate()
+        matches = []
+        for data, source in entries:
+            records = data[0] if record_key == "alerts" else data[3]
+            if item_id in records:
+                matches.append((records[item_id], data, source))
+        if len(matches) > 1:
+            raise HTTPException(409, "This item exists in multiple sources; specify source.")
+        if not matches:
+            if unavailable:
+                raise HTTPException(503, "One or more source bundles could not be loaded.")
+            raise HTTPException(404, f"{'Alert' if record_key == 'alerts' else 'Observation'} not found.")
+        return matches[0]
+
+    @app.get("/api/session")
+    def session(principal: Principal = Depends(viewer)):
+        return {
+            "auth_enabled": auth.enabled,
+            "actor": principal.actor,
+            "role": principal.role,
+            "permissions": {
+                "view": True,
+                "analyze": principal.role in {"analyst", "admin"},
+                "admin": principal.role == "admin",
+            },
+        }
+
     @app.get("/api/status")
     def feed_status(_principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            summaries = catalog.summaries()
+            known_events = [item["events"] for item in summaries if type(item["events"]) is int]
+            return {
+                "mode": "sources",
+                "state": "ready",
+                "sources": len(summaries),
+                "alerts": sum(item["alerts"] for item in summaries),
+                "observations": sum(item["observations"] for item in summaries),
+                "events": sum(known_events) if known_events else None,
+            }
         _, status = feed.current()
         return status
+
+    @app.get("/api/sources")
+    def list_sources(_principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            return {"mode": "sources", "items": catalog.summaries()}
+        data, status = feed.current()
+        return {
+            "mode": status.get("mode", "saved"),
+            "items": [summary_for_single_batch(data, status)],
+        }
 
     @app.get("/api/alerts")
     def list_alerts(q: str = Query("", max_length=128), offset: int = Query(0, ge=0),
                     limit: int = Query(25, ge=1, le=100),
+                    source: str | None = Query(None, max_length=200),
                     _principal: Principal = Depends(viewer)):
-        alerts, _, _, _ = current_batch()
         needle = q.strip().casefold()
+        if catalog is not None:
+            unavailable = []
+            if source:
+                data, selected = catalog_bundle(source)
+                entries = [(data, selected)]
+            else:
+                entries, unavailable = catalog_aggregate()
+            matches = []
+            for data, selected in entries:
+                for alert in data[0].values():
+                    row = augmented(alert, selected)
+                    if any(needle in row[key].casefold() for key in ("username", "host", "source_ip")):
+                        matches.append((alert["triggered_at"], alert["alert_id"], row))
+            matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            body = {"items": [item[2] for item in matches[offset:offset + limit]],
+                    "total": len(matches)}
+            if unavailable:
+                body["unavailable_sources"] = unavailable
+            return body
+        alerts, _, _, _ = current_batch()
         matches = [a for a in ordered(alerts) if any(needle in a[key].casefold()
                                                     for key in ("username", "host", "source_ip"))]
         return {"items": matches[offset:offset + limit], "total": len(matches)}
 
     @app.get("/api/observations")
     def list_observations(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
+                          source: str | None = Query(None, max_length=200),
                           _principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            unavailable = []
+            if source:
+                data, selected = catalog_bundle(source)
+                entries = [(data, selected)]
+            else:
+                entries, unavailable = catalog_aggregate()
+            matches = []
+            for data, selected in entries:
+                for observation in data[3].values():
+                    matches.append((
+                        observation["triggered_at"], observation["alert_id"],
+                        augmented(observation, selected),
+                    ))
+            matches.sort(key=lambda item: (item[0], item[1]), reverse=True)
+            body = {"items": [item[2] for item in matches[offset:offset + limit]],
+                    "total": len(matches)}
+            if unavailable:
+                body["unavailable_sources"] = unavailable
+            return body
         _, _, _, observations = current_batch()
         return {"items": ordered(observations)[offset:offset + limit], "total": len(observations)}
 
     @app.get("/api/observations/{item_id}")
-    def observation_detail(item_id: str, _principal: Principal = Depends(viewer)):
+    def observation_detail(item_id: str, source: str | None = Query(None, max_length=200),
+                           _principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            observation, data, selected = resolve_catalog_item("observations", item_id, source)
+            return {
+                "alert": augmented(observation, selected),
+                "investigation": None,
+                "case_id": None,
+                "source": selected.summary(),
+            }
         _, _, _, observations = current_batch()
         return {"alert": lookup(observations, item_id, "Observation"), "investigation": None, "case_id": None}
 
     @app.get("/api/observations/{item_id}/evidence/{event_id}")
     def observation_evidence(item_id: str, event_id: str,
+                             source: str | None = Query(None, max_length=200),
                              _principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            observation, data, selected = resolve_catalog_item("observations", item_id, source)
+            return evidence_response(event_id, augmented(observation, selected), data[2])
         _, _, evidence, observations = current_batch()
         return evidence_response(event_id, lookup(observations, item_id, "Observation"), evidence)
 
     @app.get("/api/alerts/{alert_id}")
-    def alert_detail(alert_id: str, _principal: Principal = Depends(viewer)):
+    def alert_detail(alert_id: str, source: str | None = Query(None, max_length=200),
+                     _principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            alert, data, selected = resolve_catalog_item("alerts", alert_id, source)
+            findings, evidence, observations = data[1], data[2], data[3]
+            with closing(sqlite3.connect(database)) as db:
+                row = db.execute(
+                    "SELECT case_id FROM cases WHERE source_id = ? AND alert_id = ?",
+                    (selected.source_id, alert_id),
+                ).fetchone()
+            return {
+                "alert": augmented(alert, selected),
+                "investigation": findings.get(alert_id),
+                "case_id": row[0] if row else None,
+                "source": selected.summary(),
+            }
         alerts, findings, _, _ = current_batch()
         alert = lookup(alerts, alert_id, "Alert")
         with closing(sqlite3.connect(database)) as db:
-            row = db.execute("SELECT case_id FROM cases WHERE alert_id = ?", (alert_id,)).fetchone()
+            row = db.execute(
+                "SELECT case_id FROM cases WHERE source_id = 'legacy' AND alert_id = ?",
+                (alert_id,),
+            ).fetchone()
         return {"alert": alert, "investigation": findings.get(alert_id), "case_id": row[0] if row else None}
 
     @app.get("/api/alerts/{alert_id}/evidence/{event_id}")
-    def alert_evidence(alert_id: str, event_id: str, _principal: Principal = Depends(viewer)):
+    def alert_evidence(alert_id: str, event_id: str,
+                       source: str | None = Query(None, max_length=200),
+                       _principal: Principal = Depends(viewer)):
+        if catalog is not None:
+            alert, data, selected = resolve_catalog_item("alerts", alert_id, source)
+            return evidence_response(event_id, augmented(alert, selected), data[2])
         alerts, _, evidence, _ = current_batch()
         return evidence_response(event_id, lookup(alerts, alert_id, "Alert"), evidence)
 
     @app.post("/api/alerts/{alert_id}/case")
     def open_case(alert_id: str, response: Response,
+                  source: str | None = Query(None, max_length=200),
                   _principal: Principal = Depends(analyst)):
-        if shadow_dir:
+        if shadow_path is not None or (feed is not None and feed.shadow_dir):
             raise HTTPException(409, "Shadow alerts are read-only.")
-        alerts, findings, evidence, _ = current_batch()
-        alert = lookup(alerts, alert_id, "Alert")
-        snapshot = {
-            "alert": alert,
-            "investigation": findings.get(alert_id),
-            "evidence": {event_id: evidence[event_id] for event_id in alert["evidence_ids"]
-                         if event_id in evidence},
-        }
+        if catalog is not None:
+            alert, data, selected = resolve_catalog_item("alerts", alert_id, source)
+            findings, evidence = data[1], data[2]
+            source_id = selected.source_id
+            stored_alert = augmented(alert, selected)
+            snapshot = {
+                "alert": stored_alert,
+                "investigation": findings.get(alert_id),
+                "evidence": {event_id: evidence[event_id] for event_id in alert["evidence_ids"]
+                             if event_id in evidence},
+                "source": selected.summary(),
+            }
+        else:
+            alerts, findings, evidence, _ = current_batch()
+            alert = lookup(alerts, alert_id, "Alert")
+            source_id = "legacy"
+            snapshot = {
+                "alert": alert,
+                "investigation": findings.get(alert_id),
+                "evidence": {event_id: evidence[event_id] for event_id in alert["evidence_ids"]
+                             if event_id in evidence},
+            }
         with closing(sqlite3.connect(database)) as db, db:
             result = db.execute(
-                """INSERT INTO cases(case_id, alert_id, created_at, snapshot) VALUES (?, ?, ?, ?)
-                   ON CONFLICT(alert_id) DO NOTHING""",
-                (str(uuid4()), alert_id, datetime.now(timezone.utc).isoformat(), json.dumps(snapshot)),
+                """INSERT INTO cases(case_id, source_id, alert_id, created_at, snapshot)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(source_id, alert_id) DO NOTHING""",
+                (str(uuid4()), source_id, alert_id, datetime.now(timezone.utc).isoformat(),
+                 json.dumps(snapshot)),
             )
-            row = db.execute("SELECT case_id FROM cases WHERE alert_id = ?", (alert_id,)).fetchone()
+            row = db.execute(
+                "SELECT case_id FROM cases WHERE source_id = ? AND alert_id = ?",
+                (source_id, alert_id),
+            ).fetchone()
         response.status_code = 201 if result.rowcount else 200
         response.headers["Location"] = f"/api/cases/{row[0]}"
         return {"case_id": row[0]}
 
     @app.get("/api/cases")
     def list_cases(offset: int = Query(0, ge=0), limit: int = Query(25, ge=1, le=100),
+                   source: str | None = Query(None, max_length=200),
                    _principal: Principal = Depends(viewer)):
+        source_filter = None
+        if catalog is not None and source:
+            selected = catalog_source(source)
+            if selected.kind == "none" and selected.state == "error":
+                raise HTTPException(503, selected.error or "The selected source is unavailable.")
+            source_filter = selected.source_id
         with closing(sqlite3.connect(database)) as db, db:
             db.execute("BEGIN")
-            total = db.execute("SELECT count(*) FROM cases").fetchone()[0]
-            rows = db.execute(
-                """SELECT case_id, created_at, snapshot FROM cases
-                   ORDER BY created_at DESC, case_id LIMIT ? OFFSET ?""", (limit, offset)
-            ).fetchall()
+            if source_filter:
+                total = db.execute(
+                    "SELECT count(*) FROM cases WHERE source_id = ?", (source_filter,)
+                ).fetchone()[0]
+                rows = db.execute(
+                    """SELECT case_id, created_at, snapshot FROM cases
+                       WHERE source_id = ?
+                       ORDER BY created_at DESC, case_id LIMIT ? OFFSET ?""",
+                    (source_filter, limit, offset),
+                ).fetchall()
+            else:
+                total = db.execute("SELECT count(*) FROM cases").fetchone()[0]
+                rows = db.execute(
+                    """SELECT case_id, created_at, snapshot FROM cases
+                       ORDER BY created_at DESC, case_id LIMIT ? OFFSET ?""", (limit, offset)
+                ).fetchall()
         items = []
         for row in rows:
             case = case_record(row)
-            items.append({"case_id": case["case_id"], "created_at": case["created_at"], "alert": case["alert"]})
+            item = {"case_id": case["case_id"], "created_at": case["created_at"], "alert": case["alert"]}
+            if "source" in case:
+                item["source"] = case["source"]
+            items.append(item)
         return {"items": items, "total": total}
 
     @app.get("/api/cases/{case_id}")
@@ -358,13 +589,14 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
     @app.post("/api/cases/{case_id}/slm-investigations", status_code=202)
     def start_investigation(case_id: str, tasks: BackgroundTasks,
                             _principal: Principal = Depends(analyst)):
-        if shadow_dir:
+        if shadow_path is not None or (feed is not None and feed.shadow_dir):
             raise HTTPException(409, "Shadow mode is read-only.")
         case = get_case(case_id)
-        job = jobs.start(case_id)
+        snapshot = jobs.capture()
+        job = jobs.start(case_id, snapshot=snapshot)
         if job is None:
             raise HTTPException(409, "A local investigation is already running.")
-        tasks.add_task(jobs.run, job["run_id"], case)
+        tasks.add_task(jobs.run, job["run_id"], case, snapshot=snapshot)
         return job
 
     @app.get("/api/cases/{case_id}/evidence/{event_id}")
@@ -379,9 +611,14 @@ def create_app(data_dir=None, database=None, evidence_root=None, web_dir=None, s
         @app.get("/alerts", include_in_schema=False)
         @app.get("/observations", include_in_schema=False)
         @app.get("/cases", include_in_schema=False)
+        @app.get("/knowledge", include_in_schema=False)
+        @app.get("/graph-intelligence", include_in_schema=False)
+        @app.get("/llmops", include_in_schema=False)
+        @app.get("/serving", include_in_schema=False)
         @app.get("/alerts/{item_id}", include_in_schema=False)
         @app.get("/observations/{item_id}", include_in_schema=False)
         @app.get("/cases/{item_id}", include_in_schema=False)
+        @app.get("/llmops/{item_id}", include_in_schema=False)
         def console(item_id: str | None = None):
             return FileResponse(web_dir / "index.html")
 

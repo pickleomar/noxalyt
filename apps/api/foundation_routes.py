@@ -14,6 +14,7 @@ from noxalyt.contracts import (
     InvestigationResult,
     WorkflowConfig,
 )
+from noxalyt.llmops.registry import record_workflow_result
 from noxalyt.response.fake import AllowListedSandboxExecutor, PolicyApprovalGate
 from noxalyt.response.policy import ProposalValidationError
 from noxalyt.response.service import (
@@ -77,6 +78,8 @@ def create_foundation_router(
     state_store: SqliteStateStore | None = None,
     retrieval_service: RetrievalService | None = None,
     workflow_runner: WorkflowRunner | None = None,
+    inference_manager=None,
+    workflow_factory=None,
     approval_gate: ApprovalGate | None = None,
     sandbox_executor: SandboxExecutor | None = None,
     auth: LocalAuth | None = None,
@@ -84,7 +87,9 @@ def create_foundation_router(
     """Wire workflow, exact-proposal approval, execution, and audit routes."""
     store = state_store or SqliteStateStore(database)
     retrieval = retrieval_service or FakeRetrievalService()
-    workflow = workflow_runner or FakeWorkflowRunner()
+    workflow = workflow_runner
+    if workflow is None and workflow_factory is None:
+        workflow = FakeWorkflowRunner()
     auth = auth or LocalAuth.disabled()
     response = ControlledResponseService(
         store,
@@ -109,9 +114,15 @@ def create_foundation_router(
             raise HTTPException(404, "Proposal not found.")
         return proposal
 
+    def runner_for(snapshot=None):
+        if workflow_factory is not None:
+            return workflow_factory(snapshot)
+        return workflow
+
     def persist_result(result: InvestigationResult, config: WorkflowConfig, *,
                        resumed: bool = False) -> None:
         store.save_workflow_run(config, result)
+        record_workflow_result(store, config, result)
         if resumed:
             store.append_audit(AuditEvent(
                 run_id=result.run_id,
@@ -150,7 +161,9 @@ def create_foundation_router(
     def start_workflow(case_id: str, payload: dict[str, Any] | None = Body(default=None),
                        _principal: Principal = Depends(analyst)):
         case = require_case(case_id)
-        inference = getattr(workflow, "inference", None)
+        snapshot = inference_manager.current() if inference_manager is not None else None
+        runner = runner_for(snapshot)
+        inference = snapshot.adapter if snapshot is not None else getattr(runner, "inference", None)
         if inference is not None:
             default = inference.config(inference.profile.alias)
             payload = {"model": default.model_config.alias,
@@ -158,7 +171,7 @@ def create_foundation_router(
                        "serving_config_id": default.serving_config_id, **(payload or {})}
         config = _config_from_payload(payload)
         try:
-            result = workflow.run(case_id, config, case, retrieval)
+            result = runner.run(case_id, config, case, retrieval)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         persist_result(result, config)
@@ -178,11 +191,26 @@ def create_foundation_router(
             raise HTTPException(404, "Workflow run not found.")
         if run is not None and run["status"] == "completed":
             raise HTTPException(409, "Workflow run is already completed.")
-        resume_fn = getattr(workflow, "resume", None)
-        if not callable(resume_fn):
-            raise HTTPException(409, "Workflow runner does not support resume.")
         if checkpoint is None:
             raise HTTPException(409, "Workflow run has no checkpoint to resume.")
+        snapshot = None
+        if inference_manager is not None:
+            fingerprint = (checkpoint.get("state") or {}).get("inference_profile")
+            if not isinstance(fingerprint, str) or not fingerprint:
+                raise HTTPException(
+                    409,
+                    "Checkpoint has no inference profile snapshot and cannot be resumed safely.",
+                )
+            snapshot = inference_manager.for_fingerprint(fingerprint)
+            if snapshot is None:
+                raise HTTPException(
+                    409,
+                    "The inference profile used by this checkpoint is not available.",
+                )
+        runner = runner_for(snapshot)
+        resume_fn = getattr(runner, "resume", None)
+        if not callable(resume_fn):
+            raise HTTPException(409, "Workflow runner does not support resume.")
         case_id = run["case_id"] if run is not None else checkpoint["case_id"]
         config = _config_from_payload(run["config"] if run is not None else checkpoint["config"])
         case = require_case(case_id)

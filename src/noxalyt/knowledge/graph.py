@@ -7,9 +7,13 @@ normalized records carrying evidence IDs. Model-generated hypotheses are never
 accepted by this module.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
 import re
-from typing import Iterable, Sequence
+from typing import Any, Iterable, Sequence
 
 from noxalyt.contracts import GraphFact
 from noxalyt.knowledge.models import KnowledgeCorpus, KnowledgeValidationError
@@ -17,6 +21,8 @@ from noxalyt.knowledge.redaction import redact_text
 
 MAX_GRAPH_LIMIT = 20
 DEFAULT_GRAPH_LIMIT = 5
+DEFAULT_SNAPSHOT_NODES = 5000
+DEFAULT_SNAPSHOT_RELATIONSHIPS = 10000
 
 REFERENCE_LABELS = {
     "runbook": "Runbook",
@@ -27,16 +33,36 @@ REFERENCE_LABELS = {
 }
 
 OBSERVED_LABELS = {
-    "host": "Host",
+    "account": "Account",
     "user": "User",
+    "host": "Host",
+    "process": "Process",
     "ip": "IP",
+    "ip_address": "IP",
+    "domain": "Domain",
+    "file": "File",
+    "service": "Service",
     "alert": "Alert",
     "evidence": "Evidence",
+    "role": "Role",
+    "privilege": "Privilege",
 }
 
 OBSERVED_RELATIONSHIPS = {
     "connected_to": "CONNECTED_TO",
     "authenticated_as": "AUTHENTICATED_AS",
+    "authenticated_on": "AUTHENTICATED_ON",
+    "failed_authentication": "FAILED_AUTHENTICATION",
+    "accessed": "ACCESSED",
+    "used": "USED",
+    "executed": "EXECUTED",
+    "spawned": "SPAWNED",
+    "resolved_to": "RESOLVED_TO",
+    "hosted_on": "HOSTED_ON",
+    "has_role": "HAS_ROLE",
+    "assigned_role": "ASSIGNED_ROLE",
+    "grants": "GRANTS",
+    "communicated_with": "COMMUNICATED_WITH",
     "triggered": "TRIGGERED",
     "observed_on": "OBSERVED_ON",
     "related_to": "RELATED_TO",
@@ -45,6 +71,16 @@ OBSERVED_RELATIONSHIPS = {
 
 _ENTITY_KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _EVIDENCE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_PROPERTY_KEY_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,63}$")
+_TIMESTAMP_PATTERN = re.compile(
+    r"^(?P<seconds>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})"
+    r"(?:\.(?P<fraction>\d{1,9}))?"
+    r"(?P<offset>Z|[+-]\d{2}:\d{2})$"
+)
+MAX_PROPERTIES = 16
+MAX_PROPERTY_STRING = 512
+MAX_PROPERTY_ITEMS = 16
+SNAPSHOT_SCOPES = frozenset({"observed", "reference"})
 _CODE_PATTERNS = (
     ("Technique", re.compile(r"\bT\d{4}(?:\.\d{3})?\b")),
     ("Weakness", re.compile(r"\bCWE-\d+\b", re.IGNORECASE)),
@@ -107,11 +143,126 @@ def _validate_case_id(case_id: str) -> str:
     if not isinstance(case_id, str) or not _ENTITY_KEY_PATTERN.fullmatch(case_id):
         raise KnowledgeGraphError("case_id must be a stable identifier")
     return _safe_text(case_id, "case_id")
-    
+
+
 def _validate_entity_key(value: str, name: str) -> str:
     if not isinstance(value, str) or not _ENTITY_KEY_PATTERN.fullmatch(value):
         raise KnowledgeGraphError(f"{name} must be a stable identifier")
     return _safe_text(value, name)
+
+
+def _safe_timestamp(value: str | None, name: str) -> tuple[str | None, datetime | None]:
+    if value is None:
+        return None, None
+    if not isinstance(value, str):
+        raise KnowledgeGraphError(f"{name} must be an ISO timestamp or null")
+    match = _TIMESTAMP_PATTERN.fullmatch(value.strip())
+    if match is None:
+        raise KnowledgeGraphError(f"{name} must be an ISO timestamp with a UTC offset")
+    text = value.strip()
+    offset = "+00:00" if match["offset"] == "Z" else match["offset"]
+    try:
+        second = datetime.fromisoformat(match["seconds"] + offset)
+    except ValueError as exc:
+        raise KnowledgeGraphError(f"{name} is not a valid timestamp") from exc
+    second = second.astimezone(timezone.utc)
+    fraction = (match["fraction"] or "")[:6].ljust(6, "0")
+    micro = datetime.fromisoformat(second.strftime("%Y-%m-%dT%H:%M:%S") + "." + fraction + "+00:00")
+    normalized = second.strftime("%Y-%m-%dT%H:%M:%S")
+    if match["fraction"]:
+        normalized += "." + match["fraction"]
+    normalized += "Z"
+    return normalized, micro
+
+
+def _safe_property_value(value: Any, name: str) -> Any:
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    if isinstance(value, str):
+        if len(value) > MAX_PROPERTY_STRING:
+            raise KnowledgeGraphError(f"{name} exceeds {MAX_PROPERTY_STRING} characters")
+        if redact_text(value).text != value:
+            raise KnowledgeGraphError(f"{name} contains secret-like content")
+        return value
+    if isinstance(value, (list, tuple)):
+        if len(value) > MAX_PROPERTY_ITEMS:
+            raise KnowledgeGraphError(f"{name} exceeds {MAX_PROPERTY_ITEMS} items")
+        items = []
+        for item in value:
+            if isinstance(item, (list, tuple, dict)):
+                raise KnowledgeGraphError(f"{name} only accepts flat property lists")
+            checked = _safe_property_value(item, name)
+            if isinstance(checked, str) and len(checked) > 256:
+                raise KnowledgeGraphError(f"{name} list item is too long")
+            items.append(checked)
+        return items
+    raise KnowledgeGraphError(f"{name} contains an unsupported property value")
+
+
+def _safe_properties(value: Any) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise KnowledgeGraphError("properties must be an object or null")
+    if len(value) > MAX_PROPERTIES:
+        raise KnowledgeGraphError(f"properties exceeds {MAX_PROPERTIES} keys")
+    result: dict[str, Any] = {}
+    for key in sorted(value):
+        if not isinstance(key, str) or not _PROPERTY_KEY_PATTERN.fullmatch(key):
+            raise KnowledgeGraphError(f"invalid property key: {key!r}")
+        if redact_text(key).text != key:
+            raise KnowledgeGraphError("property keys must not contain secret-like content")
+        result[key] = _safe_property_value(value[key], f"property {key}")
+    return result
+
+
+def _properties_json(properties: dict[str, Any] | None) -> str:
+    return json.dumps(properties or {}, ensure_ascii=True, sort_keys=True)
+
+
+def _load_properties_json(value: Any) -> dict[str, Any]:
+    if not isinstance(value, str) or not value:
+        return {}
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _stable_relationship_id(
+    scope: str,
+    case_id: str | None,
+    source: str,
+    relationship_type: str,
+    target: str,
+) -> str:
+    payload = "|".join((scope, case_id or "", source, relationship_type, target))
+    return "rel_" + hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
+
+
+def _earlier(first: str | None, second: str | None) -> str | None:
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return min(first, second)
+
+
+def _later(first: str | None, second: str | None) -> str | None:
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return max(first, second)
+
+
+def _node_public_id(scope: str, key: str) -> str:
+    return f"{scope}:{key}"
 
 
 @dataclass(frozen=True)
@@ -122,6 +273,10 @@ class ObservedEntity:
     key: str
     name: str | None = None
     evidence_ids: tuple[str, ...] = ()
+    first_seen: str | None = None
+    last_seen: str | None = None
+    properties: dict[str, Any] = field(default_factory=dict)
+    source_refs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -133,6 +288,61 @@ class ObservedRelationship:
     target_key: str
     evidence_ids: tuple[str, ...] = ()
     source_refs: tuple[str, ...] = ()
+    observed_at: str | None = None
+    first_seen: str | None = None
+    last_seen: str | None = None
+    properties: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class GraphNode:
+    """Stable, explorer-facing graph entity projection."""
+
+    id: str
+    scope: str
+    entity_type: str
+    name: str
+    key: str
+    case_ids: tuple[str, ...] = ()
+    evidence_ids: tuple[str, ...] = ()
+    source_refs: tuple[str, ...] = ()
+    first_seen: str | None = None
+    last_seen: str | None = None
+    properties: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class GraphRelationship:
+    """Stable, explorer-facing relationship projection."""
+
+    id: str
+    scope: str
+    type: str
+    source_id: str
+    target_id: str
+    case_id: str | None = None
+    evidence_ids: tuple[str, ...] = ()
+    source_refs: tuple[str, ...] = ()
+    observed_at: str | None = None
+    first_seen: str | None = None
+    last_seen: str | None = None
+    properties: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class GraphSnapshot:
+    """Bounded, read-only graph projection used by explorer and intelligence."""
+
+    nodes: tuple[GraphNode, ...]
+    relationships: tuple[GraphRelationship, ...]
+    truncated: bool = False
+    scope: str = "all"
+
+    def node_map(self) -> dict[str, GraphNode]:
+        return {node.id: node for node in self.nodes}
+
+    def relationship_map(self) -> dict[str, GraphRelationship]:
+        return {relationship.id: relationship for relationship in self.relationships}
 
 
 def _extract_codes(text: str) -> list[tuple[str, str]]:
@@ -222,26 +432,38 @@ def _prepare_reference(corpus: KnowledgeCorpus) -> tuple[list[dict], list[dict],
             "source_refs": list(document.source_refs),
             "evidence_ids": list(document.evidence_ids),
         }
-        edges.append({
+        describes = {
             "subject": document.document_id,
             "predicate": "DESCRIBES",
             "object": entity_id,
             "object_label": label,
             "object_name": code_titles.get((label, entity_id), document.title),
             **edge_provenance,
-        })
+        }
+        describes["relationship_id"] = _stable_relationship_id(
+            "reference", None, describes["subject"], describes["predicate"], describes["object"]
+        )
+        edges.append(describes)
         all_codes = _extract_codes(search_text)
         for code_label, code in all_codes:
             if code_label == label and code == entity_id:
                 continue
-            edges.append({
+            reference_edge = {
                 "subject": document.document_id,
                 "predicate": "REFERENCES",
                 "object": code,
                 "object_label": code_label,
                 "object_name": code_titles.get((code_label, code), code),
                 **edge_provenance,
-            })
+            }
+            reference_edge["relationship_id"] = _stable_relationship_id(
+                "reference",
+                None,
+                reference_edge["subject"],
+                reference_edge["predicate"],
+                reference_edge["object"],
+            )
+            edges.append(reference_edge)
 
     for document in sorted(corpus.chunks, key=lambda item: item.chunk_id):
         chunks.append({
@@ -292,13 +514,28 @@ def _normalize_observed(
         if entity.name is not None:
             name = _safe_text(entity.name, "entity name")
         evidence_ids = _safe_evidence_ids(entity.evidence_ids)
+        first_seen, first_dt = _safe_timestamp(entity.first_seen, "entity first_seen")
+        last_seen, last_dt = _safe_timestamp(entity.last_seen, "entity last_seen")
+        if first_seen is not None and last_seen is None:
+            last_seen, last_dt = first_seen, first_dt
+        if first_seen is None and last_seen is not None:
+            first_seen, first_dt = last_seen, last_dt
+        if first_dt is not None and last_dt is not None and first_dt > last_dt:
+            raise KnowledgeGraphError("entity first_seen must not be after last_seen")
+        properties = _safe_properties(entity.properties)
+        source_refs = _safe_text_tuple(entity.source_refs, "source_refs")
         normalized_entities.append({
             "entity_key": key,
             "entity_type": kind,
             "label": OBSERVED_LABELS[kind],
             "name": name,
             "case_id": case_id,
+            "case_ids": [case_id],
             "evidence_ids": list(evidence_ids),
+            "source_refs": list(source_refs),
+            "first_seen": first_seen,
+            "last_seen": last_seen,
+            "properties_json": _properties_json(properties),
         })
     normalized_relationships: list[dict] = []
     for relationship in relationship_list:
@@ -318,13 +555,38 @@ def _normalize_observed(
             raise KnowledgeGraphError("observed relationship endpoints must be in the entity batch")
         evidence_ids = _safe_evidence_ids(relationship.evidence_ids)
         source_refs = _safe_text_tuple(relationship.source_refs, "source_refs")
+        observed_at, observed_dt = _safe_timestamp(relationship.observed_at, "relationship observed_at")
+        first_seen, first_dt = _safe_timestamp(relationship.first_seen, "relationship first_seen")
+        last_seen, last_dt = _safe_timestamp(relationship.last_seen, "relationship last_seen")
+        if observed_at is not None:
+            first_seen = first_seen or observed_at
+            last_seen = last_seen or observed_at
+            first_dt = first_dt or observed_dt
+            last_dt = last_dt or observed_dt
+        if first_seen is not None and last_seen is None:
+            last_seen, last_dt = first_seen, first_dt
+        if first_seen is None and last_seen is not None:
+            first_seen, first_dt = last_seen, last_dt
+        if observed_at is None:
+            observed_at = first_seen
+        if first_dt is not None and last_dt is not None and first_dt > last_dt:
+            raise KnowledgeGraphError("relationship first_seen must not be after last_seen")
+        rel_type = OBSERVED_RELATIONSHIPS[rel_key]
+        properties = _safe_properties(relationship.properties)
         normalized_relationships.append({
+            "relationship_id": _stable_relationship_id(
+                "observed", case_id, source_key, rel_type, target_key
+            ),
             "source_key": source_key,
             "target_key": target_key,
-            "relationship_type": OBSERVED_RELATIONSHIPS[rel_key],
+            "relationship_type": rel_type,
             "case_id": case_id,
             "evidence_ids": list(evidence_ids),
             "source_refs": list(source_refs),
+            "observed_at": observed_at,
+            "first_seen": first_seen,
+            "last_seen": last_seen,
+            "properties_json": _properties_json(properties),
         })
     return normalized_entities, normalized_relationships
 
@@ -336,6 +598,7 @@ class _MemoryReference:
     search_text: str
     allowed_scopes: tuple[str, ...]
     edges: tuple[dict, ...]
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class InMemoryKnowledgeGraph:
@@ -376,12 +639,21 @@ class InMemoryKnowledgeGraph:
             document_edges = tuple(
                 edge for edge in edges if edge["subject"] == document["document_id"]
             )
+            metadata = {
+                key: document[key]
+                for key in (
+                    "source_type", "source_id", "source_version", "retrieved_at",
+                    "allowed_scopes", "source_refs", "evidence_ids", "content_sha256",
+                    "license", "attribution",
+                )
+            }
             self._reference[document["document_id"]] = _MemoryReference(
                 document_id=document["document_id"],
                 title=document["title"],
                 search_text=document["search_text"],
                 allowed_scopes=tuple(document["allowed_scopes"]),
                 edges=document_edges,
+                metadata=metadata,
             )
         return {
             "documents": len(documents),
@@ -404,6 +676,21 @@ class InMemoryKnowledgeGraph:
                 raise KnowledgeGraphError(
                     f"observed entity key already has a different kind: {entity['entity_key']}"
                 )
+            if existing is not None:
+                existing_properties = _load_properties_json(existing.get("properties_json"))
+                new_properties = _load_properties_json(entity.get("properties_json"))
+                merged_properties = {**existing_properties, **new_properties} if new_properties else existing_properties
+                entity = {
+                    **existing,
+                    **entity,
+                    "name": entity["name"] if entity["name"] is not None else existing.get("name"),
+                    "case_ids": sorted(set(existing.get("case_ids") or []) | set(entity["case_ids"])),
+                    "evidence_ids": sorted(set(existing.get("evidence_ids") or []) | set(entity["evidence_ids"])),
+                    "source_refs": sorted(set(existing.get("source_refs") or []) | set(entity["source_refs"])),
+                    "first_seen": _earlier(existing.get("first_seen"), entity.get("first_seen")),
+                    "last_seen": _later(existing.get("last_seen"), entity.get("last_seen")),
+                    "properties_json": _properties_json(merged_properties),
+                }
             self._observed_entities[entity["entity_key"]] = entity
         for relationship in normalized_relationships:
             key = (
@@ -417,6 +704,128 @@ class InMemoryKnowledgeGraph:
             "entities": len(normalized_entities),
             "relationships": len(normalized_relationships),
         }
+
+    def snapshot(
+        self,
+        *,
+        max_nodes: int = DEFAULT_SNAPSHOT_NODES,
+        max_edges: int = DEFAULT_SNAPSHOT_RELATIONSHIPS,
+        scope: str | None = None,
+    ) -> GraphSnapshot:
+        if type(max_nodes) is not int or max_nodes <= 0:
+            raise ValueError("max_nodes must be a positive integer")
+        if type(max_edges) is not int or max_edges <= 0:
+            raise ValueError("max_edges must be a positive integer")
+        if scope not in {None, "all", "observed", "reference"}:
+            raise ValueError("scope must be observed, reference, all, or null")
+        selected_scope = scope or "all"
+        nodes: list[GraphNode] = []
+        relationships: list[GraphRelationship] = []
+        if selected_scope in {"all", "reference"}:
+            reference_nodes: dict[str, GraphNode] = {}
+            for reference in sorted(self._reference.values(), key=lambda item: item.document_id):
+                document_id = f"document:{reference.document_id}"
+                metadata = reference.metadata or {}
+                reference_nodes[document_id] = GraphNode(
+                    id=document_id,
+                    scope="reference",
+                    entity_type="Document",
+                    name=reference.title,
+                    key=reference.document_id,
+                    evidence_ids=tuple(metadata.get("evidence_ids") or ()),
+                    source_refs=tuple(metadata.get("source_refs") or ()),
+                    properties={
+                        key: metadata[key]
+                        for key in (
+                            "source_type", "source_id", "source_version",
+                            "allowed_scopes", "content_sha256",
+                        )
+                        if metadata.get(key) is not None
+                    },
+                )
+                for edge in reference.edges:
+                    node_id = f"reference:{edge['object']}"
+                    reference_nodes.setdefault(node_id, GraphNode(
+                        id=node_id,
+                        scope="reference",
+                        entity_type=edge["object_label"],
+                        name=edge["object_name"],
+                        key=edge["object"],
+                        evidence_ids=tuple(edge.get("evidence_ids") or ()),
+                        source_refs=tuple(edge.get("source_refs") or ()),
+                        properties={},
+                    ))
+                    relationships.append(GraphRelationship(
+                        id=edge.get("relationship_id") or _stable_relationship_id(
+                            "reference", None, edge["subject"], edge["predicate"], edge["object"]
+                        ),
+                        scope="reference",
+                        type=edge["predicate"],
+                        source_id=document_id,
+                        target_id=node_id,
+                        evidence_ids=tuple(edge.get("evidence_ids") or ()),
+                        source_refs=tuple(edge.get("source_refs") or ()),
+                        properties={
+                            key: edge[key]
+                            for key in ("document_id", "source_id", "source_version")
+                            if edge.get(key) is not None
+                        },
+                    ))
+            nodes.extend(reference_nodes.values())
+        if selected_scope in {"all", "observed"}:
+            for key, entity in sorted(self._observed_entities.items()):
+                nodes.append(GraphNode(
+                    id=f"observed:{key}",
+                    scope="observed",
+                    entity_type=entity["label"],
+                    name=entity.get("name") or key,
+                    key=key,
+                    case_ids=tuple(entity.get("case_ids") or ([entity["case_id"]] if entity.get("case_id") else [])),
+                    evidence_ids=tuple(entity.get("evidence_ids") or ()),
+                    source_refs=tuple(entity.get("source_refs") or ()),
+                    first_seen=entity.get("first_seen"),
+                    last_seen=entity.get("last_seen"),
+                    properties=_load_properties_json(entity.get("properties_json")),
+                ))
+            for relationship in sorted(
+                self._observed_relationships.values(),
+                key=lambda item: (
+                    item["case_id"], item["source_key"], item["relationship_type"], item["target_key"]
+                ),
+            ):
+                relationships.append(GraphRelationship(
+                    id=relationship["relationship_id"],
+                    scope="observed",
+                    type=relationship["relationship_type"],
+                    source_id=f"observed:{relationship['source_key']}",
+                    target_id=f"observed:{relationship['target_key']}",
+                    case_id=relationship["case_id"],
+                    evidence_ids=tuple(relationship.get("evidence_ids") or ()),
+                    source_refs=tuple(relationship.get("source_refs") or ()),
+                    observed_at=relationship.get("observed_at"),
+                    first_seen=relationship.get("first_seen"),
+                    last_seen=relationship.get("last_seen"),
+                    properties=_load_properties_json(relationship.get("properties_json")),
+                ))
+        nodes.sort(key=lambda node: (node.scope, node.entity_type, node.name.casefold(), node.id))
+        relationships.sort(key=lambda edge: (edge.scope, edge.type, edge.source_id, edge.target_id, edge.id))
+        node_overflow = len(nodes) > max_nodes
+        if node_overflow:
+            nodes = nodes[:max_nodes]
+        node_ids = {node.id for node in nodes}
+        relationships = [
+            edge for edge in relationships
+            if edge.source_id in node_ids and edge.target_id in node_ids
+        ]
+        edge_overflow = len(relationships) > max_edges
+        if edge_overflow:
+            relationships = relationships[:max_edges]
+        return GraphSnapshot(
+            nodes=tuple(nodes),
+            relationships=tuple(relationships),
+            truncated=node_overflow or edge_overflow,
+            scope=selected_scope,
+        )
 
     def query_facts(
         self,
@@ -547,6 +956,10 @@ class Neo4jKnowledgeGraph:
             "FOR (e:ObservedEntity) REQUIRE e.entity_key IS UNIQUE",
             "CREATE INDEX observed_entity_case IF NOT EXISTS "
             "FOR (e:ObservedEntity) ON (e.case_id)",
+            "CREATE INDEX observed_entity_type IF NOT EXISTS "
+            "FOR (e:ObservedEntity) ON (e.entity_type)",
+            "CREATE INDEX observed_entity_name IF NOT EXISTS "
+            "FOR (e:ObservedEntity) ON (e.name)",
         ]
         for label in sorted(set(REFERENCE_LABELS.values())):
             statements.append(
@@ -619,7 +1032,8 @@ class Neo4jKnowledgeGraph:
                         ON CREATE SET e.name = $object_name
                         SET e.name = coalesce(e.name, $object_name)
                         MERGE (d)-[r:{edge['predicate']} {{document_id: $subject, object_id: $object}}]->(e)
-                        SET r.source_id = $source_id,
+                        SET r.relationship_id = $relationship_id,
+                            r.source_id = $source_id,
                             r.source_version = $source_version,
                             r.source_refs = $source_refs,
                             r.evidence_ids = $evidence_ids
@@ -627,6 +1041,7 @@ class Neo4jKnowledgeGraph:
                         subject=edge["subject"],
                         object=edge["object"],
                         object_name=edge["object_name"],
+                        relationship_id=edge["relationship_id"],
                         source_id=edge["source_id"],
                         source_version=edge["source_version"],
                         source_refs=edge["source_refs"],
@@ -688,14 +1103,38 @@ class Neo4jKnowledgeGraph:
                         SET e:{label},
                             e.entity_type = $entity_type,
                             e.name = coalesce($name, e.name),
-                            e.case_id = $case_id,
-                            e.evidence_ids = $evidence_ids
+                            e.case_id = coalesce(e.case_id, $case_id),
+                            e.case_ids = CASE
+                                WHEN $case_id IN coalesce(e.case_ids, []) THEN coalesce(e.case_ids, [])
+                                ELSE coalesce(e.case_ids, []) + [$case_id]
+                            END,
+                            e.evidence_ids = $evidence_ids,
+                            e.source_refs = $source_refs,
+                            e.first_seen = CASE
+                                WHEN $first_seen IS NULL THEN e.first_seen
+                                WHEN e.first_seen IS NULL OR $first_seen < e.first_seen THEN $first_seen
+                                ELSE e.first_seen
+                            END,
+                            e.last_seen = CASE
+                                WHEN $last_seen IS NULL THEN e.last_seen
+                                WHEN e.last_seen IS NULL OR $last_seen > e.last_seen THEN $last_seen
+                                ELSE e.last_seen
+                            END,
+                            e.properties_json = CASE
+                                WHEN $properties_json = '{{}}' AND e.properties_json IS NOT NULL
+                                    THEN e.properties_json
+                                ELSE $properties_json
+                            END
                         """,
                         entity_key=entity["entity_key"],
                         entity_type=entity["entity_type"],
                         name=entity["name"],
                         case_id=entity["case_id"],
                         evidence_ids=entity["evidence_ids"],
+                        source_refs=entity["source_refs"],
+                        first_seen=entity["first_seen"],
+                        last_seen=entity["last_seen"],
+                        properties_json=entity["properties_json"],
                     ).consume()
                 for relationship in normalized_relationships:
                     rel_type = relationship["relationship_type"]
@@ -712,16 +1151,216 @@ class Neo4jKnowledgeGraph:
                             source_key: $source_key,
                             target_key: $target_key
                         }}]->(b)
-                        SET r.evidence_ids = $evidence_ids,
-                            r.source_refs = $source_refs
+                        SET r.relationship_id = $relationship_id,
+                            r.evidence_ids = $evidence_ids,
+                            r.source_refs = $source_refs,
+                            r.observed_at = $observed_at,
+                            r.first_seen = $first_seen,
+                            r.last_seen = $last_seen,
+                            r.properties_json = $properties_json
                         """,
-                        **relationship,
+                        relationship_id=relationship["relationship_id"],
+                        source_key=relationship["source_key"],
+                        target_key=relationship["target_key"],
+                        relationship_type=relationship["relationship_type"],
+                        case_id=relationship["case_id"],
+                        evidence_ids=relationship["evidence_ids"],
+                        source_refs=relationship["source_refs"],
+                        observed_at=relationship["observed_at"],
+                        first_seen=relationship["first_seen"],
+                        last_seen=relationship["last_seen"],
+                        properties_json=relationship["properties_json"],
                     ).consume()
                 tx.commit()
         return {
             "entities": len(normalized_entities),
             "relationships": len(normalized_relationships),
         }
+
+    def snapshot(
+        self,
+        *,
+        max_nodes: int = DEFAULT_SNAPSHOT_NODES,
+        max_edges: int = DEFAULT_SNAPSHOT_RELATIONSHIPS,
+        scope: str | None = None,
+    ) -> GraphSnapshot:
+        if type(max_nodes) is not int or max_nodes <= 0:
+            raise ValueError("max_nodes must be a positive integer")
+        if type(max_edges) is not int or max_edges <= 0:
+            raise ValueError("max_edges must be a positive integer")
+        if scope not in {None, "all", "observed", "reference"}:
+            raise ValueError("scope must be observed, reference, all, or null")
+        selected_scope = scope or "all"
+        reference_labels = sorted(set(REFERENCE_LABELS.values()))
+        observed_label_values = set(OBSERVED_LABELS.values())
+
+        def node_filter(alias: str) -> str:
+            if selected_scope == "observed":
+                return f"{alias}:ObservedEntity"
+            if selected_scope == "reference":
+                return (
+                    f"({alias}:Document OR any(label IN labels({alias}) "
+                    "WHERE label IN $reference_labels))"
+                )
+            return (
+                f"({alias}:ObservedEntity OR {alias}:Document OR any(label IN labels({alias}) "
+                "WHERE label IN $reference_labels))"
+            )
+
+        def as_strings(value: Any) -> tuple[str, ...]:
+            if not isinstance(value, (list, tuple)):
+                return ()
+            return tuple(str(item) for item in value if isinstance(item, str))
+
+        def map_node(props: dict[str, Any], labels: list[str]) -> GraphNode | None:
+            if "ObservedEntity" in labels and "entity_key" in props:
+                key = str(props.get("entity_key") or "")
+                if not key:
+                    return None
+                type_labels = sorted(label for label in labels if label in observed_label_values)
+                kind = str(props.get("entity_type") or "")
+                entity_type = type_labels[0] if type_labels else OBSERVED_LABELS.get(kind, kind.title())
+                case_ids = props.get("case_ids")
+                if isinstance(case_ids, (list, tuple)):
+                    cases = tuple(sorted({str(item) for item in case_ids if isinstance(item, str)}))
+                elif isinstance(props.get("case_id"), str):
+                    cases = (props["case_id"],)
+                else:
+                    cases = ()
+                return GraphNode(
+                    id=_node_public_id("observed", key),
+                    scope="observed",
+                    entity_type=entity_type,
+                    name=str(props.get("name") or key),
+                    key=key,
+                    case_ids=cases,
+                    evidence_ids=as_strings(props.get("evidence_ids")),
+                    source_refs=as_strings(props.get("source_refs")),
+                    first_seen=props.get("first_seen") if isinstance(props.get("first_seen"), str) else None,
+                    last_seen=props.get("last_seen") if isinstance(props.get("last_seen"), str) else None,
+                    properties=_load_properties_json(props.get("properties_json")),
+                )
+            if "Document" in labels and isinstance(props.get("document_id"), str):
+                key = props["document_id"]
+                properties = {
+                    field_name: props[field_name]
+                    for field_name in (
+                        "source_type", "source_id", "source_version",
+                        "allowed_scopes", "content_sha256",
+                    )
+                    if props.get(field_name) is not None
+                }
+                return GraphNode(
+                    id=_node_public_id("document", key),
+                    scope="reference",
+                    entity_type="Document",
+                    name=str(props.get("title") or key),
+                    key=key,
+                    evidence_ids=as_strings(props.get("evidence_ids")),
+                    source_refs=as_strings(props.get("source_refs")),
+                    properties=properties,
+                )
+            type_labels = sorted(label for label in labels if label in reference_labels)
+            if type_labels and isinstance(props.get("entity_id"), str):
+                key = props["entity_id"]
+                return GraphNode(
+                    id=_node_public_id("reference", key),
+                    scope="reference",
+                    entity_type=type_labels[0],
+                    name=str(props.get("name") or key),
+                    key=key,
+                    evidence_ids=as_strings(props.get("evidence_ids")),
+                    source_refs=as_strings(props.get("source_refs")),
+                )
+            return None
+
+        with self._driver.session(database=self.database) as session:
+            node_rows = list(session.run(
+                f"""
+                MATCH (n)
+                WHERE {node_filter('n')}
+                RETURN labels(n) AS labels, properties(n) AS props
+                ORDER BY coalesce(n.entity_key, n.document_id, n.entity_id, '')
+                LIMIT $limit
+                """,
+                reference_labels=reference_labels,
+                limit=max_nodes + 1,
+            ))
+            nodes: dict[str, GraphNode] = {}
+            for row in node_rows[:max_nodes]:
+                mapped = map_node(row["props"] or {}, list(row["labels"] or []))
+                if mapped is not None:
+                    nodes[mapped.id] = mapped
+            node_overflow = len(node_rows) > max_nodes
+            edge_rows = list(session.run(
+                f"""
+                MATCH (a)-[r]->(b)
+                WHERE {node_filter('a')}
+                  AND {node_filter('b')}
+                  AND type(r) <> 'HAS_CHUNK'
+                RETURN type(r) AS type,
+                       properties(r) AS r_props,
+                       labels(a) AS a_labels, properties(a) AS a_props,
+                       labels(b) AS b_labels, properties(b) AS b_props
+                ORDER BY type(r),
+                         coalesce(a.entity_key, a.document_id, a.entity_id, ''),
+                         coalesce(b.entity_key, b.document_id, b.entity_id, '')
+                LIMIT $limit
+                """,
+                reference_labels=reference_labels,
+                limit=max_edges + 1,
+            ))
+            edge_overflow = len(edge_rows) > max_edges
+            relationships: list[GraphRelationship] = []
+            for row in edge_rows[:max_edges]:
+                a = map_node(row["a_props"] or {}, list(row["a_labels"] or []))
+                b = map_node(row["b_props"] or {}, list(row["b_labels"] or []))
+                if a is None or b is None or a.id not in nodes or b.id not in nodes:
+                    continue
+                props = row["r_props"] or {}
+                rel_type = str(row["type"] or "")
+                scope_name = "observed" if (
+                    "ObservedEntity" in (row["a_labels"] or [])
+                    and "ObservedEntity" in (row["b_labels"] or [])
+                ) else "reference"
+                case_id = props.get("case_id") if isinstance(props.get("case_id"), str) else None
+                relationship_id = props.get("relationship_id")
+                if not isinstance(relationship_id, str) or not relationship_id:
+                    relationship_id = _stable_relationship_id(
+                        scope_name, case_id, a.id, rel_type, b.id
+                    )
+                properties = _load_properties_json(props.get("properties_json"))
+                if scope_name == "reference":
+                    for field_name in ("document_id", "source_id", "source_version", "object_id"):
+                        if props.get(field_name) is not None:
+                            properties.setdefault(field_name, props[field_name])
+                relationships.append(GraphRelationship(
+                    id=relationship_id,
+                    scope=scope_name,
+                    type=rel_type,
+                    source_id=a.id,
+                    target_id=b.id,
+                    case_id=case_id,
+                    evidence_ids=as_strings(props.get("evidence_ids")),
+                    source_refs=as_strings(props.get("source_refs")),
+                    observed_at=props.get("observed_at") if isinstance(props.get("observed_at"), str) else None,
+                    first_seen=props.get("first_seen") if isinstance(props.get("first_seen"), str) else None,
+                    last_seen=props.get("last_seen") if isinstance(props.get("last_seen"), str) else None,
+                    properties=properties,
+                ))
+        ordered_nodes = sorted(
+            nodes.values(), key=lambda node: (node.scope, node.entity_type, node.name.casefold(), node.id)
+        )
+        ordered_edges = sorted(
+            relationships,
+            key=lambda edge: (edge.scope, edge.type, edge.source_id, edge.target_id, edge.id),
+        )
+        return GraphSnapshot(
+            nodes=tuple(ordered_nodes),
+            relationships=tuple(ordered_edges),
+            truncated=node_overflow or edge_overflow,
+            scope=selected_scope,
+        )
 
     def query_facts(
         self,
@@ -829,6 +1468,11 @@ class Neo4jKnowledgeGraph:
 
 __all__ = [
     "DEFAULT_GRAPH_LIMIT",
+    "DEFAULT_SNAPSHOT_NODES",
+    "DEFAULT_SNAPSHOT_RELATIONSHIPS",
+    "GraphNode",
+    "GraphRelationship",
+    "GraphSnapshot",
     "InMemoryKnowledgeGraph",
     "KnowledgeGraphError",
     "MAX_GRAPH_LIMIT",

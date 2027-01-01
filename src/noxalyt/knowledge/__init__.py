@@ -12,6 +12,11 @@ from noxalyt.knowledge.embedding import (
 )
 from noxalyt.knowledge.graph import (
     DEFAULT_GRAPH_LIMIT,
+    DEFAULT_SNAPSHOT_NODES,
+    DEFAULT_SNAPSHOT_RELATIONSHIPS,
+    GraphNode,
+    GraphRelationship,
+    GraphSnapshot,
     InMemoryKnowledgeGraph,
     KnowledgeGraphError,
     MAX_GRAPH_LIMIT,
@@ -64,6 +69,11 @@ __all__ = [
     "DEFAULT_MAX_CHARS",
     "DEFAULT_MAX_SEARCH_LIMIT",
     "DEFAULT_GRAPH_LIMIT",
+    "DEFAULT_SNAPSHOT_NODES",
+    "DEFAULT_SNAPSHOT_RELATIONSHIPS",
+    "GraphNode",
+    "GraphRelationship",
+    "GraphSnapshot",
     "EmbeddingError",
     "EmbeddingMetadata",
     "EmbeddingProvider",
